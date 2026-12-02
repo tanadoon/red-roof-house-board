@@ -1671,7 +1671,7 @@ export default function KanbanBoard() {
           </div>
 
           {/* Month Switcher (Locked for Viewer) */}
-          <div className="flex items-center gap-1.5 bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full sm:w-auto justify-between sm:justify-start">
+          <div className="flex flex-wrap items-center gap-1.5 bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full sm:w-auto justify-between sm:justify-start">
             {isOwner ? (
               <>
                 <button
@@ -1701,6 +1701,19 @@ export default function KanbanBoard() {
                   title="เดือนถัดไป"
                 >
                   <ChevronRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedMonth === getCurrentMonthStr()}
+                  onClick={() => setSelectedMonth(getCurrentMonthStr())}
+                  title="ข้ามมาเดือนปัจจุบัน"
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${
+                    selectedMonth === getCurrentMonthStr()
+                      ? "bg-white/60 text-[#77585e]/45 cursor-default"
+                      : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
+                  }`}
+                >
+                  ปัจจุบัน
                 </button>
               </>
             ) : (
