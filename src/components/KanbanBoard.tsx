@@ -208,6 +208,15 @@ function shiftMonth(ym: string, delta: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function getTaskCustomerShippingCost(
+  hops: ShippingHop[],
+  taskId: string
+): number {
+  return hops
+    .filter((h) => h.task_id === taskId)
+    .reduce((s, h) => s + (Number(h.customer_cost) || 0), 0);
+}
+
 function getDueStatus(
   targetDate: string | null,
   status: TaskStatus
@@ -676,9 +685,7 @@ export default function KanbanBoard() {
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
 
     const getTaskCustShip = (taskId: string) =>
-      allShippingHops
-        .filter((h) => h.task_id === taskId)
-        .reduce((s, h) => s + (Number(h.customer_cost) || 0), 0);
+      getTaskCustomerShippingCost(allShippingHops, taskId);
 
     const totalRevenue = tasks.reduce(
       (sum, t) => sum + (Number(t.agreed_price) || 0),
@@ -746,7 +753,9 @@ export default function KanbanBoard() {
     let totalShipping = 0;
     pastDeliveredTasks.forEach((t) => {
       const workUnpaid = getRemainingBalance(t);
-      const shipUnpaid = !t.shipping_paid ? getTaskCustShip(t.id) : 0;
+      const shipUnpaid = !t.shipping_paid
+        ? getTaskCustomerShippingCost(allShippingHops, t.id)
+        : 0;
       const totalUnpaid = workUnpaid + shipUnpaid;
       if (totalUnpaid > 0) {
         items.push({ task: t, workUnpaid, shipUnpaid, totalUnpaid });
