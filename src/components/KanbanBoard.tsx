@@ -36,6 +36,7 @@ import {
   fetchAllShippingHops,
   fetchAllStatusHistory,
   fetchCurrentUserRole,
+  fetchPastDeliveredTasks,
   fetchQuotas,
   fetchTasksByMonth,
   getDefaultQuotas,
@@ -364,6 +365,8 @@ export default function KanbanBoard() {
 
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthStr);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [pastDeliveredTasks, setPastDeliveredTasks] = useState<Task[]>([]);
+  const [showPastUnpaidList, setShowPastUnpaidList] = useState<boolean>(false);
   const [allShippingHops, setAllShippingHops] = useState<ShippingHop[]>([]);
   const [allStatusHistory, setAllStatusHistory] = useState<TaskStatusHistory[]>(
     []
@@ -430,6 +433,9 @@ export default function KanbanBoard() {
   ) => {
     setLoading(true);
     setBannerError(null);
+    fetchPastDeliveredTasks(monthToLoad, roleOverride)
+      .then(setPastDeliveredTasks)
+      .catch(() => {});
     try {
       const result = await fetchTasksByMonth(monthToLoad, roleOverride);
       setTasks(result.tasks);
@@ -555,6 +561,9 @@ export default function KanbanBoard() {
         .then((res) => {
           setTasks(res.tasks);
         })
+        .catch(() => {});
+      fetchPastDeliveredTasks(effectiveMonth, authRole)
+        .then(setPastDeliveredTasks)
         .catch(() => {});
       fetchQuotas()
         .then(setQuotas)
@@ -712,6 +721,46 @@ export default function KanbanBoard() {
       deliveredUnpaidCount,
     };
   }, [tasks, allShippingHops, allStatusHistory]);
+
+  const pastDeliveredUnpaid = useMemo(() => {
+    if (!isOwner) {
+      return {
+        items: [] as {
+          task: Task;
+          workUnpaid: number;
+          shipUnpaid: number;
+          totalUnpaid: number;
+        }[],
+        totalWork: 0,
+        totalShipping: 0,
+        totalAmount: 0,
+      };
+    }
+    const items: {
+      task: Task;
+      workUnpaid: number;
+      shipUnpaid: number;
+      totalUnpaid: number;
+    }[] = [];
+    let totalWork = 0;
+    let totalShipping = 0;
+    pastDeliveredTasks.forEach((t) => {
+      const workUnpaid = getRemainingBalance(t);
+      const shipUnpaid = !t.shipping_paid ? getTaskCustShip(t.id) : 0;
+      const totalUnpaid = workUnpaid + shipUnpaid;
+      if (totalUnpaid > 0) {
+        items.push({ task: t, workUnpaid, shipUnpaid, totalUnpaid });
+        totalWork += workUnpaid;
+        totalShipping += shipUnpaid;
+      }
+    });
+    return {
+      items,
+      totalWork,
+      totalShipping,
+      totalAmount: totalWork + totalShipping,
+    };
+  }, [isOwner, pastDeliveredTasks, allShippingHops]);
 
   // Size Quota summary for the selected month
   const quotaSummary = useMemo(() => {
@@ -1718,6 +1767,114 @@ export default function KanbanBoard() {
 
       {/* Dashboards Section */}
       <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+        {isOwner && pastDeliveredUnpaid.items.length > 0 && (
+          <div className="bg-gradient-to-r from-[#ca5151]/12 via-[#ffd590]/35 to-[#ca5151]/10 border-2 border-[#ca5151]/45 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ca5151] text-white shadow-sm">
+                  🚨 ค้างชำระจากเดือนก่อน
+                </span>
+                <div className="text-xs sm:text-sm text-[#77585e]">
+                  <span className="font-bold">
+                    มีงานที่ส่งแล้วจากเดือนก่อนๆ แต่ยังจ่ายเงินไม่ครบ{" "}
+                    {pastDeliveredUnpaid.items.length} งาน
+                  </span>
+                  <span className="mx-1.5 text-[#77585e]/40">•</span>
+                  <span className="font-bold text-[#ca5151]">
+                    ยอดค้างรวม ฿{formatTHB(pastDeliveredUnpaid.totalAmount)}
+                  </span>
+                  {(pastDeliveredUnpaid.totalWork > 0 ||
+                    pastDeliveredUnpaid.totalShipping > 0) && (
+                    <span className="text-[11px] text-[#77585e]/80 ml-1.5">
+                      (
+                      {pastDeliveredUnpaid.totalWork > 0
+                        ? `ค่างาน ฿${formatTHB(pastDeliveredUnpaid.totalWork)}`
+                        : ""}
+                      {pastDeliveredUnpaid.totalWork > 0 &&
+                      pastDeliveredUnpaid.totalShipping > 0
+                        ? " • "
+                        : ""}
+                      {pastDeliveredUnpaid.totalShipping > 0
+                        ? `ค่าส่ง ฿${formatTHB(pastDeliveredUnpaid.totalShipping)}`
+                        : ""}
+                      )
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPastUnpaidList((v) => !v)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-[#fdf7f2] text-[#ca5151] border border-[#ca5151]/40 shadow-sm transition"
+              >
+                {showPastUnpaidList
+                  ? "ซ่อนรายการ"
+                  : `ดูรายการ (${pastDeliveredUnpaid.items.length})`}
+              </button>
+            </div>
+
+            {showPastUnpaidList && (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-[#ca5151]/20">
+                {pastDeliveredUnpaid.items.map(
+                  ({ task, workUnpaid, shipUnpaid, totalUnpaid }) => (
+                    <div
+                      key={task.id}
+                      className="bg-white/95 border border-[#cc8867]/40 rounded-xl p-3 flex flex-col justify-between gap-2 shadow-sm"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#f9e1d3] text-[#77585e]">
+                            {formatThaiMonth(task.month)}
+                          </span>
+                          <span className="text-xs font-bold text-[#ca5151]">
+                            ค้าง ฿{formatTHB(totalUnpaid)}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-[#77585e] line-clamp-1">
+                          {task.title}
+                        </p>
+                        <p className="text-[11px] text-[#77585e]/80">
+                          {task.customer_name
+                            ? `ลูกค้า: ${task.customer_name}`
+                            : "ไม่ระบุชื่อลูกค้า"}
+                          {task.customer_phone
+                            ? ` (${task.customer_phone})`
+                            : ""}
+                        </p>
+                        <p className="text-[11px] text-[#77585e]/75">
+                          {workUnpaid > 0
+                            ? `ค่างาน ฿${formatTHB(workUnpaid)}`
+                            : ""}
+                          {workUnpaid > 0 && shipUnpaid > 0 ? " • " : ""}
+                          {shipUnpaid > 0
+                            ? `ค่าส่ง ฿${formatTHB(shipUnpaid)}`
+                            : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(task)}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#ca5151] hover:bg-[#b54242] text-white transition"
+                        >
+                          อัปเดตจ่ายเงิน
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMonth(task.month)}
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[#fdf7f2] hover:bg-[#f9e1d3] text-[#77585e] border border-[#cc8867]/40 transition"
+                        >
+                          ไปเดือนนี้
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Work Size Quota Dashboard (8 Sizes) */}
         <div className="bg-white/90 backdrop-blur-sm border border-[#cc8867]/25 rounded-2xl p-3.5 sm:p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1925,6 +2082,19 @@ export default function KanbanBoard() {
                     ? `ค่างาน ฿${formatTHB(stats.totalRemainingWorkToCollect)} • ค่าส่ง ฿${formatTHB(stats.totalRemainingShippingToCollect)}`
                     : "ยอดค้างชำระเมื่อส่งมอบ"}
                 </p>
+                {pastDeliveredUnpaid.items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPastUnpaidList(true);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="mt-1.5 text-left text-[11px] font-bold text-[#ca5151] hover:underline"
+                  >
+                    + เดือนก่อนค้าง {pastDeliveredUnpaid.items.length} งาน (฿
+                    {formatTHB(pastDeliveredUnpaid.totalAmount)})
+                  </button>
+                )}
               </div>
             </>
           )}

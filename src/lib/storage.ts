@@ -556,6 +556,29 @@ export async function fetchTasksByMonth(
   };
 }
 
+export async function fetchPastDeliveredTasks(
+  month: string,
+  role: UserRole = "owner"
+): Promise<Task[]> {
+  if (role !== "owner") return [];
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from("tasks")
+      .select("*")
+      .lt("month", month)
+      .eq("status", "delivered")
+      .order("month", { ascending: false })
+      .order("position", { ascending: true });
+    if (!error && data) {
+      return data as Task[];
+    }
+  }
+  return loadLocalTasks()
+    .filter((t) => t.month < month && t.status === "delivered")
+    .sort((a, b) => (b.month || "").localeCompare(a.month || ""));
+}
+
 export async function createTask(input: CreateTaskInput): Promise<Task> {
   const nowIso = new Date().toISOString();
   const client = getSupabaseClient();
