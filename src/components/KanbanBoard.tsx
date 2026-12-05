@@ -3626,37 +3626,43 @@ export default function KanbanBoard() {
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     ประเภทกรอบ
                   </label>
-                  <input
-                    type="text"
-                    list="frame-type-options"
+                  <select
                     value={formFrameType}
                     onChange={(e) => setFormFrameType(e.target.value)}
-                    placeholder="เช่น ดอกไม้ธรรมดา"
-                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
-                  />
-                  <datalist id="frame-type-options">
+                    className="w-full bg-[#f3e8ff]/60 border border-[#d8b4fe] rounded-xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  >
+                    <option value="">-- ไม่ระบุ --</option>
                     {FRAME_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt} />
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
                     ))}
-                  </datalist>
+                    {formFrameType &&
+                      !(FRAME_TYPE_OPTIONS as readonly string[]).includes(
+                        formFrameType
+                      ) && <option value={formFrameType}>{formFrameType}</option>}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     ประเภทภาพ
                   </label>
-                  <input
-                    type="text"
-                    list="image-type-options"
+                  <select
                     value={formImageType}
                     onChange={(e) => setFormImageType(e.target.value)}
-                    placeholder="เช่น เดี่ยว, คู่"
-                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
-                  />
-                  <datalist id="image-type-options">
+                    className="w-full bg-[#f3e8ff]/60 border border-[#d8b4fe] rounded-xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  >
+                    <option value="">-- ไม่ระบุ --</option>
                     {IMAGE_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt} />
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
                     ))}
-                  </datalist>
+                    {formImageType &&
+                      !(IMAGE_TYPE_OPTIONS as readonly string[]).includes(
+                        formImageType
+                      ) && <option value={formImageType}>{formImageType}</option>}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
@@ -3666,7 +3672,7 @@ export default function KanbanBoard() {
                     type="date"
                     value={formOrderDate}
                     onChange={(e) => setFormOrderDate(e.target.value)}
-                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
               </div>

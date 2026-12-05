@@ -99,14 +99,20 @@ export const FRAME_TYPE_OPTIONS = [
   "ซุ้มประตูโค้ง",
   "Backdrop",
   "ไม่มีเลเยอร์ มินิมอล",
+  "อื่นๆ",
 ] as const;
+
+export type FrameType = (typeof FRAME_TYPE_OPTIONS)[number] | "";
 
 export const IMAGE_TYPE_OPTIONS = [
   "เดี่ยว",
   "คู่",
   "เพิ่มคน",
   "ไม่มีคน",
+  "อื่นๆ",
 ] as const;
+
+export type ImageType = (typeof IMAGE_TYPE_OPTIONS)[number] | "";
 
 export const EXPENSE_CATEGORIES = [
   "ค่าแรง part time",
