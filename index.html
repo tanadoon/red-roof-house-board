@@ -712,7 +712,7 @@
         const seg = {
           ...item,
           color: DONUT_COLORS[idx % DONUT_COLORS.length],
-          strokeDasharray: ${dash} ,
+          strokeDasharray: `${dash} ${circumference - dash}`,
           strokeDashoffset: -offset,
         };
         offset += dash;
@@ -3145,7 +3145,11 @@
 
                 {/* Mobile Role + SignOut */}
                 <div className="flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
-                  <span className={ont-bold px-2 py-0.5 rounded-md }>
+                  <span className={`font-bold px-2 py-0.5 rounded-md ${
+                    isOwner
+                      ? "bg-[#ca5151]/15 text-[#ca5151]"
+                      : "bg-[#789ea5]/20 text-[#4a6b72]"
+                  }`}>
                     {isOwner ? "Owner" : "Viewer"}
                   </span>
                   <button
@@ -3192,7 +3196,11 @@
                           disabled={selectedMonth === getCurrentMonthStr()}
                           onClick={() => setSelectedMonth(getCurrentMonthStr())}
                           title="ข้ามมาเดือนปัจจุบัน"
-                          className={px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition }
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                            selectedMonth === getCurrentMonthStr()
+                              ? "bg-white/60 text-[#77585e]/45 cursor-default"
+                              : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
+                          }`}
                         >
                           ปัจจุบัน
                         </button>
@@ -3213,14 +3221,22 @@
                     <button
                       type="button"
                       onClick={() => setViewMode("board")}
-                      className={px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center }
+                      className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center ${
+                        viewMode === "board"
+                          ? "bg-[#77585e] text-white shadow-sm"
+                          : "text-[#77585e] hover:bg-white/70"
+                      }`}
                     >
                       📋 บอร์ดงาน
                     </button>
                     <button
                       type="button"
                       onClick={() => setViewMode("dashboard")}
-                      className={px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center }
+                      className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center ${
+                        viewMode === "dashboard"
+                          ? "bg-[#ca5151] text-white shadow-sm"
+                          : "text-[#77585e] hover:bg-white/70"
+                      }`}
                     >
                       📊 แดชบอร์ดบัญชี
                     </button>
@@ -3229,7 +3245,11 @@
 
                 {/* Desktop Role + Email + SignOut */}
                 <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs">
-                  <span className={ont-bold px-2 py-0.5 rounded-md }>
+                  <span className={`font-bold px-2 py-0.5 rounded-md ${
+                    isOwner
+                      ? "bg-[#ca5151]/15 text-[#ca5151]"
+                      : "bg-[#789ea5]/20 text-[#4a6b72]"
+                  }`}>
                     {isOwner ? "Owner" : "Viewer"}
                   </span>
                   <span className="text-xs text-[#77585e]/80 max-w-[140px] truncate">
