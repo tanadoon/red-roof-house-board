@@ -631,8 +631,8 @@ export default function OverviewDashboard({
         </div>
       </div>
 
-      {/* KPI Row (5 cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* KPI Row (5 cards: 2 cols on sm, 3 cols on iPad/lg, 5 cols on xl desktop) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {/* Card 1: Yearly (when monthly mode) or All Time (when yearly mode) */}
         <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
           <p className="text-sm sm:text-base font-bold text-[#789ea5]">
@@ -834,8 +834,8 @@ export default function OverviewDashboard({
       </div>
 
       {/* Row 2: Best Seller + Overdue Jobs */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="xl:col-span-8 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
             <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
@@ -1170,7 +1170,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Overdue Jobs */}
-        <div className="lg:col-span-5 bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 shadow-sm">
+        <div className="xl:col-span-4 bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
@@ -1226,9 +1226,9 @@ export default function OverviewDashboard({
       </div>
 
       {/* Row 3: Large Donut Chart + Ranked Expense Categories */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Large Pie/Donut Chart Card */}
-        <div className="lg:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-5 shadow-sm">
+        <div className="xl:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
@@ -1313,7 +1313,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Ranked Expense Categories: ALL TIME & YEARLY */}
-        <div className="lg:col-span-5 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div className="xl:col-span-5 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
             <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
@@ -1330,7 +1330,7 @@ export default function OverviewDashboard({
                   metrics.allTimeExpenseByCat.map((item, idx) => (
                     <div
                       key={item.category}
-                      className="flex items-center justify-between text-xs gap-2"
+                      className="flex items-center justify-between text-sm gap-2"
                     >
                       <span className="text-[#77585e] truncate">
                         {idx + 1}. {item.category}
@@ -1355,7 +1355,7 @@ export default function OverviewDashboard({
                   metrics.yearlyExpenseByCat.map((item, idx) => (
                     <div
                       key={item.category}
-                      className="flex items-center justify-between text-xs gap-2"
+                      className="flex items-center justify-between text-sm gap-2"
                     >
                       <span className="text-[#77585e] truncate">
                         {idx + 1}. {item.category}
