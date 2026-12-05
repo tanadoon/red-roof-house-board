@@ -556,7 +556,7 @@ export default function OverviewDashboard({
       {/* Top Banner + Monthly/Yearly Switcher + Year/Month Selectors */}
       <div className="bg-gradient-to-r from-[#77585e] via-[#8c676e] to-[#ca5151] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-white/80 font-semibold">
+          <p className="text-xs uppercase tracking-wider text-white/80 font-semibold">
             REDROOFHOUSE STUDIO • ACCOUNTING OVERVIEW
           </p>
           <h2 className="text-lg sm:text-2xl font-bold mt-0.5">
@@ -635,19 +635,19 @@ export default function OverviewDashboard({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Card 1: Yearly (when monthly mode) or All Time (when yearly mode) */}
         <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <p className="text-xs font-bold text-[#789ea5]">
+          <p className="text-sm sm:text-base font-bold text-[#789ea5]">
             {periodMode === "yearly"
               ? "สรุปรวมทั้งหมด (All Time)"
               : `สรุปรายปี (${selectedYear})`}
           </p>
           <div className="mt-2 space-y-1">
             <div className="flex items-baseline justify-between">
-              <span className="text-[11px] text-[#77585e]/75">
+              <span className="text-xs sm:text-sm text-[#77585e]/80">
                 {periodMode === "yearly"
                   ? "รวมจำนวนชิ้นทั้งหมด"
                   : "รวมจำนวนชิ้น/ปี"}
               </span>
-              <span className="text-lg font-bold text-[#77585e]">
+              <span className="text-xl sm:text-2xl font-bold text-[#77585e]">
                 {periodMode === "yearly"
                   ? metrics.allTimeCount
                   : metrics.yearlyCount}{" "}
@@ -655,10 +655,10 @@ export default function OverviewDashboard({
               </span>
             </div>
             <div className="flex items-baseline justify-between">
-              <span className="text-[11px] text-[#77585e]/75">
+              <span className="text-xs sm:text-sm text-[#77585e]/80">
                 {periodMode === "yearly" ? "รวมรายได้ทั้งหมด" : "รวมรายได้/ปี"}
               </span>
-              <span className="text-lg font-bold text-[#ca5151]">
+              <span className="text-xl sm:text-2xl font-bold text-[#ca5151]">
                 ฿
                 {formatTHB(
                   periodMode === "yearly"
@@ -672,27 +672,27 @@ export default function OverviewDashboard({
 
         {/* Card 2: Selected Period Summary */}
         <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <p className="text-xs font-bold text-[#cc8867]">
+          <p className="text-sm sm:text-base font-bold text-[#cc8867]">
             {periodMode === "yearly"
               ? `สรุปรายปี (${selectedYear})`
               : `สรุปรายเดือน (${selectedThaiMonth})`}
           </p>
           <div className="mt-2 space-y-1">
             <div className="flex items-baseline justify-between">
-              <span className="text-[11px] text-[#77585e]/75">
+              <span className="text-xs sm:text-sm text-[#77585e]/80">
                 {periodMode === "yearly"
                   ? "รวมจำนวนชิ้น/ปี"
                   : "รวมจำนวนชิ้น/เดือน"}
               </span>
-              <span className="text-lg font-bold text-[#77585e]">
+              <span className="text-xl sm:text-2xl font-bold text-[#77585e]">
                 {metrics.scopedCount} ชิ้น
               </span>
             </div>
             <div className="flex items-baseline justify-between">
-              <span className="text-[11px] text-[#77585e]/75">
+              <span className="text-xs sm:text-sm text-[#77585e]/80">
                 {periodMode === "yearly" ? "รวมยอดขาย/ปี" : "รวมยอดขาย/เดือน"}
               </span>
-              <span className="text-lg font-bold text-[#ca5151]">
+              <span className="text-xl sm:text-2xl font-bold text-[#ca5151]">
                 ฿{formatTHB(metrics.scopedRevenue)}
               </span>
             </div>
@@ -702,15 +702,15 @@ export default function OverviewDashboard({
         {/* Card 3: Shop Cost / Fund */}
         <div className="bg-[#fdf7f2] border border-[#cc8867]/40 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <p className="text-xs font-bold text-[#77585e]">ต้นทุนงาน (เข้าร้าน)</p>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#cc8867]/20 text-[#77585e]">
+            <p className="text-base sm:text-lg font-bold text-[#77585e]">ต้นทุนงาน (เข้าร้าน)</p>
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#cc8867]/20 text-[#77585e]">
               {shopRateBadge}
             </span>
           </div>
-          <p className="text-2xl font-bold text-[#77585e] mt-2">
+          <p className="text-2xl sm:text-3xl font-bold text-[#77585e] mt-2">
             ฿{formatTHB(metrics.scopedShopCost)}
           </p>
-          <p className="text-[10px] text-[#77585e]/70 mt-1">
+          <p className="text-xs text-[#77585e]/75 mt-1">
             ก่อน 1 มี.ค. 2026 คิด 40% • ตั้งแต่ 1 มี.ค. คิด 60%
           </p>
         </div>
@@ -718,28 +718,28 @@ export default function OverviewDashboard({
         {/* Card 4: Owner Salary */}
         <div className="bg-[#f3f9fa] border border-[#789ea5]/45 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
           <div className="flex items-center justify-between gap-1">
-            <p className="text-xs font-bold text-[#4a6b72]">เงินเดือนเจ้าของร้าน</p>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#789ea5]/20 text-[#4a6b72]">
+            <p className="text-sm sm:text-base font-bold text-[#4a6b72]">เงินเดือนเจ้าของร้าน</p>
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#789ea5]/20 text-[#4a6b72]">
               {ownerRateBadge}
             </span>
           </div>
-          <p className="text-2xl font-bold text-[#4a6b72] mt-2">
+          <p className="text-2xl sm:text-3xl font-bold text-[#4a6b72] mt-2">
             ฿{formatTHB(metrics.scopedOwnerSalary)}
           </p>
-          <p className="text-[10px] text-[#4a6b72]/75 mt-1">
+          <p className="text-xs text-[#4a6b72]/80 mt-1">
             ส่วนแบ่งจากยอดขาย{periodLabel}
           </p>
         </div>
 
         {/* Card 5: Accumulated Shop Fund */}
         <div className="bg-gradient-to-br from-[#ffd590]/45 to-[#f9e1d3]/65 border border-[#cc8867]/60 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-          <p className="text-xs font-bold text-[#77585e]">
+          <p className="text-base sm:text-lg font-bold text-[#77585e]">
             💰 เงินร้านสะสมทั้งหมด
           </p>
-          <p className="text-2xl font-bold text-[#b34436] mt-2">
+          <p className="text-2xl sm:text-3xl font-bold text-[#b34436] mt-2">
             ฿{formatTHB(metrics.accumulatedShopFund)}
           </p>
-          <p className="text-[10px] text-[#77585e]/80 mt-1">
+          <p className="text-xs text-[#77585e]/85 mt-1">
             หักรายจ่ายสะสมทั้งหมด ฿{formatTHB(metrics.totalAllExpenses)} แล้ว
           </p>
         </div>
@@ -750,7 +750,7 @@ export default function OverviewDashboard({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
-            <h3 className="text-sm sm:text-base font-bold text-[#77585e]">
+            <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
               📈 แนวโน้มยอดขาย vs รายจ่ายรายเดือน — ปี {selectedYear} (พ.ศ.{" "}
               {selectedYear + 543})
             </h3>
@@ -838,12 +838,12 @@ export default function OverviewDashboard({
         <div className="lg:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
-            <h3 className="text-sm font-bold text-[#77585e]">
+            <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
               🏆 BEST SELLER
             </h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
                   <th className="text-left py-2 px-3 font-bold">หมวดหมู่</th>
@@ -868,7 +868,7 @@ export default function OverviewDashboard({
                       {metrics.bestFrameAll.value}
                     </span>
                     {metrics.bestFrameAll.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestFrameAll.count} ชิ้น)
                       </span>
                     )}
@@ -878,7 +878,7 @@ export default function OverviewDashboard({
                       {metrics.bestFrameYear.value}
                     </span>
                     {metrics.bestFrameYear.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestFrameYear.count} ชิ้น)
                       </span>
                     )}
@@ -889,7 +889,7 @@ export default function OverviewDashboard({
                         {metrics.bestFrameMonth.value}
                       </span>
                       {metrics.bestFrameMonth.count > 0 && (
-                        <span className="block text-[10px] text-[#77585e]/70">
+                        <span className="block text-xs text-[#77585e]/75">
                           ({metrics.bestFrameMonth.count} ชิ้น)
                         </span>
                       )}
@@ -905,7 +905,7 @@ export default function OverviewDashboard({
                       {metrics.bestImageAll.value}
                     </span>
                     {metrics.bestImageAll.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestImageAll.count} ชิ้น)
                       </span>
                     )}
@@ -915,7 +915,7 @@ export default function OverviewDashboard({
                       {metrics.bestImageYear.value}
                     </span>
                     {metrics.bestImageYear.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestImageYear.count} ชิ้น)
                       </span>
                     )}
@@ -926,7 +926,7 @@ export default function OverviewDashboard({
                         {metrics.bestImageMonth.value}
                       </span>
                       {metrics.bestImageMonth.count > 0 && (
-                        <span className="block text-[10px] text-[#77585e]/70">
+                        <span className="block text-xs text-[#77585e]/75">
                           ({metrics.bestImageMonth.count} ชิ้น)
                         </span>
                       )}
@@ -942,7 +942,7 @@ export default function OverviewDashboard({
                       {metrics.bestSizeAll.value}
                     </span>
                     {metrics.bestSizeAll.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestSizeAll.count} ชิ้น)
                       </span>
                     )}
@@ -952,7 +952,7 @@ export default function OverviewDashboard({
                       {metrics.bestSizeYear.value}
                     </span>
                     {metrics.bestSizeYear.count > 0 && (
-                      <span className="block text-[10px] text-[#77585e]/70">
+                      <span className="block text-xs text-[#77585e]/75">
                         ({metrics.bestSizeYear.count} ชิ้น)
                       </span>
                     )}
@@ -963,7 +963,7 @@ export default function OverviewDashboard({
                         {metrics.bestSizeMonth.value}
                       </span>
                       {metrics.bestSizeMonth.count > 0 && (
-                        <span className="block text-[10px] text-[#77585e]/70">
+                        <span className="block text-xs text-[#77585e]/75">
                           ({metrics.bestSizeMonth.count} ชิ้น)
                         </span>
                       )}
@@ -977,7 +977,7 @@ export default function OverviewDashboard({
           {/* Best Seller Visual Charts (Frame Type Bar, Image Type Donut, Work Size Bar) */}
           <div className="mt-4 pt-4 border-t border-[#f9e1d3] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[#77585e]">
+              <p className="text-base sm:text-lg font-bold text-[#77585e]">
                 📊 กราฟสัดส่วนสินค้าขายดี
               </p>
               <div className="flex items-center bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg p-0.5 gap-0.5">
@@ -1026,7 +1026,7 @@ export default function OverviewDashboard({
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   {/* 1. Frame Type Horizontal Bar Chart */}
                   <div className="bg-[#fdf7f2] rounded-xl p-3 border border-[#f9e1d3] flex flex-col">
-                    <p className="text-[11px] font-bold text-[#ca5151] mb-2">
+                    <p className="text-xs sm:text-sm font-bold text-[#ca5151] mb-2">
                       🖼️ ประเภทกรอบขายดี
                     </p>
                     {framesData.length === 0 ? (
@@ -1037,7 +1037,7 @@ export default function OverviewDashboard({
                       <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
                         {framesData.map((item, idx) => (
                           <div key={item.value} className="space-y-0.5">
-                            <div className="flex items-center justify-between text-[11px] gap-1.5">
+                            <div className="flex items-center justify-between text-xs sm:text-sm gap-1.5">
                               <span className="font-semibold text-[#77585e] truncate">
                                 {idx + 1}. {item.value}
                               </span>
@@ -1066,7 +1066,7 @@ export default function OverviewDashboard({
 
                   {/* 2. Image Type Donut Chart */}
                   <div className="bg-[#fff9f5] rounded-xl p-3 border border-[#f9e1d3] flex flex-col">
-                    <p className="text-[11px] font-bold text-[#cc8867] mb-2">
+                    <p className="text-xs sm:text-sm font-bold text-[#cc8867] mb-2">
                       👥 สัดส่วนประเภทภาพ
                     </p>
                     {imageDonut.length === 0 ? (
@@ -1095,7 +1095,7 @@ export default function OverviewDashboard({
                             ))}
                           </svg>
                           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                            <span className="text-sm font-bold text-[#77585e]">
+                            <span className="text-base sm:text-lg font-bold text-[#77585e]">
                               {imageTotal}
                             </span>
                             <span className="text-[9px] text-[#77585e]/70">
@@ -1107,7 +1107,7 @@ export default function OverviewDashboard({
                           {imageDonut.map((seg) => (
                             <div
                               key={seg.value}
-                              className="flex items-center justify-between text-[11px] gap-1"
+                              className="flex items-center justify-between text-xs sm:text-sm gap-1"
                             >
                               <span className="inline-flex items-center gap-1.5 text-[#77585e] font-semibold truncate">
                                 <span
@@ -1128,7 +1128,7 @@ export default function OverviewDashboard({
 
                   {/* 3. Work Size Horizontal Bar Chart + Revenue */}
                   <div className="bg-[#f3f9fa] rounded-xl p-3 border border-[#789ea5]/30 flex flex-col">
-                    <p className="text-[11px] font-bold text-[#4a6b72] mb-2">
+                    <p className="text-xs sm:text-sm font-bold text-[#4a6b72] mb-2">
                       📏 อันดับขนาดงานขายดี
                     </p>
                     {sizesData.length === 0 ? (
@@ -1139,7 +1139,7 @@ export default function OverviewDashboard({
                       <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                         {sizesData.map((item, idx) => (
                           <div key={item.value} className="space-y-0.5">
-                            <div className="flex items-center justify-between text-[11px] gap-1.5">
+                            <div className="flex items-center justify-between text-xs sm:text-sm gap-1.5">
                               <span className="font-semibold text-[#77585e] truncate">
                                 {idx + 1}. {item.value}
                               </span>
@@ -1174,7 +1174,7 @@ export default function OverviewDashboard({
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
               <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
-              <h3 className="text-sm font-bold text-[#77585e]">
+              <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
                 🚨 งานเกินกำหนด (ยังไม่ส่ง)
               </h3>
             </div>
@@ -1188,7 +1188,7 @@ export default function OverviewDashboard({
             </p>
           ) : (
             <div className="overflow-y-auto max-h-48">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-xs sm:text-sm border-collapse">
                 <thead>
                   <tr className="bg-[#fff5f5] text-[#ca5151] border-b border-[#ca5151]/20">
                     <th className="text-left py-1.5 px-2 font-bold">ชื่อลูกค้า</th>
@@ -1232,7 +1232,7 @@ export default function OverviewDashboard({
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
-              <h3 className="text-sm sm:text-base font-bold text-[#77585e]">
+              <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
                 🍩 สัดส่วนรายจ่าย ({periodLabel})
               </h3>
             </div>
@@ -1316,7 +1316,7 @@ export default function OverviewDashboard({
         <div className="lg:col-span-5 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
-            <h3 className="text-sm sm:text-base font-bold text-[#77585e]">
+            <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
               📊 รายการจ่ายมากที่สุดไปน้อยที่สุด
             </h3>
           </div>
@@ -1345,7 +1345,7 @@ export default function OverviewDashboard({
             </div>
 
             <div className="bg-[#f3f9fa] rounded-xl p-3.5 border border-[#789ea5]/30">
-              <p className="text-xs font-bold text-[#4a6b72] mb-2">
+              <p className="text-sm sm:text-base font-bold text-[#4a6b72] mb-2">
                 YEARLY ({selectedYear})
               </p>
               <div className="space-y-1.5">
@@ -1377,7 +1377,7 @@ export default function OverviewDashboard({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
-            <h3 className="text-sm font-bold text-[#77585e]">
+            <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
               📦 รายการออเดอร์ ({periodLabel}) — {metrics.scopedTasks.length}{" "}
               รายการ
             </h3>
@@ -1392,7 +1392,7 @@ export default function OverviewDashboard({
           </p>
         ) : (
           <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full text-xs sm:text-sm border-collapse">
               <thead className="sticky top-0 bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
                 <tr>
                   <th className="text-left py-2 px-3 font-bold">
@@ -1431,7 +1431,7 @@ export default function OverviewDashboard({
                     </td>
                     <td className="py-2 px-3 text-center">
                       <span
-                        className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           task.status === "delivered"
                             ? "bg-[#789ea5]/20 text-[#4a6b72]"
                             : "bg-[#ffd590]/50 text-[#8a5526]"
@@ -1453,7 +1453,7 @@ export default function OverviewDashboard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
-            <h3 className="text-sm font-bold text-[#77585e]">
+            <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
               💸 รายจ่าย ({periodLabel}) — รวม ฿
               {formatTHB(metrics.scopedExpensesTotal)}
             </h3>
@@ -1538,7 +1538,7 @@ export default function OverviewDashboard({
           </p>
         ) : (
           <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full text-xs sm:text-sm border-collapse">
               <thead className="sticky top-0 bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
                 <tr>
                   <th className="text-left py-2 px-3 font-bold">วันที่</th>
@@ -1563,7 +1563,7 @@ export default function OverviewDashboard({
                       ) : null}
                     </td>
                     <td className="py-2 px-3">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f9e1d3]/70 text-[#77585e]">
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#f9e1d3]/70 text-[#77585e]">
                         {exp.category}
                       </span>
                     </td>

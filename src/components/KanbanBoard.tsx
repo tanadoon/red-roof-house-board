@@ -1721,79 +1721,22 @@ export default function KanbanBoard() {
     <div className="min-h-screen text-[#4a3539] flex flex-col">
       {/* Top Navigation Header (No Cloud DB Settings Button) */}
       <header className="sticky top-0 z-30 border-b-2 border-[#f9e1d3] bg-white/95 backdrop-blur-md shadow-sm">
-        <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="/logo-v2.jpg?v=2"
-              alt="Redroof House Logo"
-              className="h-12 sm:h-14 w-auto rounded-xl object-contain bg-white border border-[#f9e1d3] px-2 py-1 shadow-sm shrink-0"
-            />
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#77585e]">
+        <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          {/* Row 1 on mobile: Brand + Role/SignOut */}
+          <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/logo-v2.jpg?v=2"
+                alt="Redroof House Logo"
+                className="h-10 sm:h-12 w-auto rounded-xl object-contain bg-white border border-[#f9e1d3] px-1.5 py-0.5 shadow-sm shrink-0"
+              />
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#77585e] truncate">
                 redroofhouse studio
               </h1>
             </div>
-          </div>
 
-          {/* Month Switcher (Locked for Viewer) */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full sm:w-auto justify-between sm:justify-start">
-            {isOwner ? (
-              <>
-                <button
-                  onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                  className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition"
-                  title="เดือนก่อนหน้า"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <div className="flex items-center gap-2 px-1">
-                  <Calendar className="w-4 h-4 text-[#ca5151] hidden sm:inline" />
-                  <span className="text-xs sm:text-sm font-bold text-[#77585e] text-center">
-                    {formatThaiMonth(selectedMonth)}
-                  </span>
-                  <input
-                    type="month"
-                    value={selectedMonth}
-                    onChange={(e) =>
-                      e.target.value && setSelectedMonth(e.target.value)
-                    }
-                    className="bg-white text-xs font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
-                  />
-                </div>
-                <button
-                  onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                  className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition"
-                  title="เดือนถัดไป"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedMonth === getCurrentMonthStr()}
-                  onClick={() => setSelectedMonth(getCurrentMonthStr())}
-                  title="ข้ามมาเดือนปัจจุบัน"
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${
-                    selectedMonth === getCurrentMonthStr()
-                      ? "bg-white/60 text-[#77585e]/45 cursor-default"
-                      : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
-                  }`}
-                >
-                  ปัจจุบัน
-                </button>
-              </>
-            ) : (
-              <div className="flex items-center gap-2 px-3 py-1">
-                <Calendar className="w-4 h-4 text-[#ca5151]" />
-                <span className="text-xs sm:text-sm font-bold text-[#77585e]">
-                  เดือนปัจจุบัน: {formatThaiMonth(selectedMonth)}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Right Action (Role Badge + Sign Out + Owner Add Task) */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs">
+            {/* Mobile Role + SignOut */}
+            <div className="flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
               <span
                 className={`font-bold px-2 py-0.5 rounded-md ${
                   isOwner
@@ -1803,24 +1746,86 @@ export default function KanbanBoard() {
               >
                 {isOwner ? "Owner" : "Viewer"}
               </span>
-              <span className="text-[11px] text-[#77585e]/80 max-w-[140px] truncate hidden md:inline">
-                {authUser.email}
-              </span>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-[11px] font-bold text-[#ca5151] hover:underline ml-1"
+                className="text-xs font-bold text-[#ca5151] hover:underline ml-0.5"
               >
-                ออกจากระบบ
+                ออก
               </button>
             </div>
+          </div>
 
+          {/* Month Switcher (Shown in Board Mode, or for Viewer; hidden in Dashboard Mode to avoid duplicate selectors) */}
+          {(!isOwner || viewMode === "board") && (
+            <div className="bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full lg:w-auto">
+              {isOwner ? (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <button
+                      onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                      className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
+                      title="เดือนก่อนหน้า"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="flex items-center justify-center gap-1.5 flex-1 min-w-0">
+                      <Calendar className="w-4 h-4 text-[#ca5151] hidden sm:inline shrink-0" />
+                      <span className="text-sm font-bold text-[#77585e] text-center truncate">
+                        {formatThaiMonth(selectedMonth)}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                      className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
+                      title="เดือนถัดไป"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 sm:pl-1 sm:border-l sm:border-[#cc8867]/25">
+                    <input
+                      type="month"
+                      value={selectedMonth}
+                      onChange={(e) =>
+                        e.target.value && setSelectedMonth(e.target.value)
+                      }
+                      className="flex-1 sm:flex-none bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+                    />
+                    <button
+                      type="button"
+                      disabled={selectedMonth === getCurrentMonthStr()}
+                      onClick={() => setSelectedMonth(getCurrentMonthStr())}
+                      title="ข้ามมาเดือนปัจจุบัน"
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                        selectedMonth === getCurrentMonthStr()
+                          ? "bg-white/60 text-[#77585e]/45 cursor-default"
+                          : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
+                      }`}
+                    >
+                      ปัจจุบัน
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2 px-3 py-1">
+                  <Calendar className="w-4 h-4 text-[#ca5151]" />
+                  <span className="text-sm font-bold text-[#77585e]">
+                    เดือนปัจจุบัน: {formatThaiMonth(selectedMonth)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Right Action (Mode Switcher + Desktop Role/SignOut + Add Task) */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto lg:justify-end">
             {isOwner && (
-              <div className="flex items-center bg-[#f9e1d3]/70 border border-[#cc8867]/35 rounded-xl p-1 gap-1">
+              <div className="grid grid-cols-2 sm:flex items-center bg-[#f9e1d3]/70 border border-[#cc8867]/35 rounded-xl p-1 gap-1 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setViewMode("board")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center ${
                     viewMode === "board"
                       ? "bg-[#77585e] text-white shadow-sm"
                       : "text-[#77585e] hover:bg-white/70"
@@ -1831,7 +1836,7 @@ export default function KanbanBoard() {
                 <button
                   type="button"
                   onClick={() => setViewMode("dashboard")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-center ${
                     viewMode === "dashboard"
                       ? "bg-[#ca5151] text-white shadow-sm"
                       : "text-[#77585e] hover:bg-white/70"
@@ -1842,10 +1847,33 @@ export default function KanbanBoard() {
               </div>
             )}
 
+            {/* Desktop Role + Email + SignOut */}
+            <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs">
+              <span
+                className={`font-bold px-2 py-0.5 rounded-md ${
+                  isOwner
+                    ? "bg-[#ca5151]/15 text-[#ca5151]"
+                    : "bg-[#789ea5]/20 text-[#4a6b72]"
+                }`}
+              >
+                {isOwner ? "Owner" : "Viewer"}
+              </span>
+              <span className="text-xs text-[#77585e]/80 max-w-[140px] truncate">
+                {authUser.email}
+              </span>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="text-xs font-bold text-[#ca5151] hover:underline ml-1"
+              >
+                ออกจากระบบ
+              </button>
+            </div>
+
             {isOwner && (
               <button
                 onClick={() => openCreateModal("todo")}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#ca5151] hover:bg-[#b03e3e] text-white shadow-md shadow-[#ca5151]/25 transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold bg-[#ca5151] hover:bg-[#b03e3e] text-white shadow-md shadow-[#ca5151]/25 transition"
               >
                 <Plus className="w-4 h-4" />
                 <span>เพิ่มงานใหม่</span>
