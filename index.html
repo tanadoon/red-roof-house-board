@@ -1277,142 +1277,6 @@
                 </table>
               </div>
 
-              <div className="mt-4 pt-4 border-t border-[#f9e1d3] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-base sm:text-lg font-bold text-[#77585e]">📊 กราฟสัดส่วนสินค้าขายดี</p>
-                  <div className="flex items-center bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg p-0.5 gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setBestSellerChartScope("scoped")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${bestSellerChartScope === "scoped" ? "bg-[#ca5151] text-white shadow-sm" : "text-[#77585e] hover:bg-white"}`}
-                    >
-                      {periodLabel}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBestSellerChartScope("all")}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${bestSellerChartScope === "all" ? "bg-[#789ea5] text-white shadow-sm" : "text-[#77585e] hover:bg-white"}`}
-                    >
-                      ALL TIME
-                    </button>
-                  </div>
-                </div>
-
-                {(() => {
-                  const framesData = bestSellerChartScope === "all" ? metrics.rankedFramesAllTime : metrics.rankedFramesScoped;
-                  const imagesData = bestSellerChartScope === "all" ? metrics.rankedImagesAllTime : metrics.rankedImagesScoped;
-                  const sizesData = bestSellerChartScope === "all" ? metrics.rankedSizesAllTime : metrics.rankedSizesScoped;
-                  const frameDonut = buildDonutSegments(framesData, 44);
-                  const frameTotal = framesData.reduce((s, i) => s + i.count, 0);
-                  const imageDonut = buildDonutSegments(imagesData, 44);
-                  const imageTotal = imagesData.reduce((s, i) => s + i.count, 0);
-                  const sizeDonut = buildDonutSegments(sizesData, 44);
-                  const sizeTotal = sizesData.reduce((s, i) => s + i.count, 0);
-
-                  return (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div className="bg-[#fdf7f2] rounded-xl p-3.5 border border-[#f9e1d3] flex flex-col">
-                        <p className="text-xs sm:text-sm font-bold text-[#ca5151] mb-2">🖼️ ประเภทกรอบขายดี</p>
-                        {frameDonut.length === 0 ? (
-                          <p className="text-xs text-[#77585e]/60 py-6 text-center">ไม่มีข้อมูล</p>
-                        ) : (
-                          <div className="flex flex-col items-center gap-3 flex-1">
-                            <div className="relative w-36 h-36 shrink-0">
-                              <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                                {frameDonut.map((seg) => (
-                                  <circle key={seg.value} cx="60" cy="60" r="44" fill="transparent" stroke={seg.color} strokeWidth="18" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
-                                ))}
-                              </svg>
-                              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                                <span className="text-base sm:text-lg font-bold text-[#77585e]">{frameTotal}</span>
-                                <span className="text-[11px] text-[#77585e]/70">ชิ้น</span>
-                              </div>
-                            </div>
-                            <div className="w-full space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                              {frameDonut.map((seg, idx) => (
-                                <div key={seg.value} className="flex items-center justify-between text-xs sm:text-sm gap-1.5">
-                                  <span className="inline-flex items-center gap-1.5 text-[#77585e] font-semibold truncate">
-                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-                                    {idx + 1}. {seg.value}
-                                  </span>
-                                  <span className="font-bold text-[#77585e] whitespace-nowrap">{seg.count} ({seg.percent}%)</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="bg-[#fff9f5] rounded-xl p-3.5 border border-[#f9e1d3] flex flex-col">
-                        <p className="text-xs sm:text-sm font-bold text-[#cc8867] mb-2">👥 สัดส่วนประเภทภาพ</p>
-                        {imageDonut.length === 0 ? (
-                          <p className="text-xs text-[#77585e]/60 py-6 text-center">ไม่มีข้อมูล</p>
-                        ) : (
-                          <div className="flex flex-col items-center gap-3 flex-1">
-                            <div className="relative w-36 h-36 shrink-0">
-                              <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                                {imageDonut.map((seg) => (
-                                  <circle key={seg.value} cx="60" cy="60" r="44" fill="transparent" stroke={seg.color} strokeWidth="18" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
-                                ))}
-                              </svg>
-                              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                                <span className="text-base sm:text-lg font-bold text-[#77585e]">{imageTotal}</span>
-                                <span className="text-[11px] text-[#77585e]/70">ชิ้น</span>
-                              </div>
-                            </div>
-                            <div className="w-full space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                              {imageDonut.map((seg, idx) => (
-                                <div key={seg.value} className="flex items-center justify-between text-xs sm:text-sm gap-1.5">
-                                  <span className="inline-flex items-center gap-1.5 text-[#77585e] font-semibold truncate">
-                                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-                                    {idx + 1}. {seg.value}
-                                  </span>
-                                  <span className="font-bold text-[#77585e] whitespace-nowrap">{seg.count} ({seg.percent}%)</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="bg-[#f3f9fa] rounded-xl p-3.5 border border-[#789ea5]/30 flex flex-col">
-                        <p className="text-xs sm:text-sm font-bold text-[#4a6b72] mb-2">📏 อันดับขนาดงานขายดี</p>
-                        {sizeDonut.length === 0 ? (
-                          <p className="text-xs text-[#77585e]/60 py-6 text-center">ไม่มีข้อมูล</p>
-                        ) : (
-                          <div className="flex flex-col items-center gap-3 flex-1">
-                            <div className="relative w-36 h-36 shrink-0">
-                              <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                                {sizeDonut.map((seg) => (
-                                  <circle key={seg.value} cx="60" cy="60" r="44" fill="transparent" stroke={seg.color} strokeWidth="18" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
-                                ))}
-                              </svg>
-                              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                                <span className="text-base sm:text-lg font-bold text-[#4a6b72]">{sizeTotal}</span>
-                                <span className="text-[11px] text-[#4a6b72]/75">ชิ้น</span>
-                              </div>
-                            </div>
-                            <div className="w-full space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                              {sizesData.map((item, idx) => (
-                                <div key={item.value} className="space-y-0.5">
-                                  <div className="flex items-center justify-between text-xs sm:text-sm gap-1.5">
-                                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#77585e] truncate">
-                                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }} />
-                                      {idx + 1}. {item.value}
-                                    </span>
-                                    <span className="font-bold text-[#4a6b72] whitespace-nowrap">{item.count} ({item.percent}%)</span>
-                                  </div>
-                                  <p className="text-[11px] text-[#77585e]/70 text-right">ยอดขาย ฿{formatTHB(item.revenue)}</p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
             </div>
 
             <div className="xl:col-span-4 bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
@@ -1421,12 +1285,12 @@
                   <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
                   <h3 className="text-base sm:text-lg font-bold text-[#77585e]">🚨 งานเกินกำหนด (ยังไม่ส่ง)</h3>
                 </div>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#ca5151]/15 text-[#ca5151]">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ca5151]/15 text-[#ca5151]">
                   {metrics.overdueTasks.length} งาน
                 </span>
               </div>
               {metrics.overdueTasks.length === 0 ? (
-                <p className="text-xs text-[#77585e]/65 py-6 text-center">ไม่มีงานเกินกำหนดส่งในขณะนี้ 🎉</p>
+                <p className="text-xs sm:text-sm text-[#77585e]/65 py-6 text-center">ไม่มีงานเกินกำหนดส่งในขณะนี้ 🎉</p>
               ) : (
                 <div className="overflow-y-auto max-h-48">
                   <table className="w-full text-xs sm:text-sm border-collapse">
@@ -1450,6 +1314,146 @@
                 </div>
               )}
             </div>
+          </div>
+
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
+                <h3 className="text-base sm:text-lg font-bold text-[#77585e]">📊 กราฟสัดส่วนสินค้าขายดี</h3>
+              </div>
+              <div className="flex items-center bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setBestSellerChartScope("scoped")}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition ${bestSellerChartScope === "scoped" ? "bg-[#ca5151] text-white shadow-sm" : "text-[#77585e] hover:bg-white"}`}
+                >
+                  {periodLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBestSellerChartScope("all")}
+                  className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition ${bestSellerChartScope === "all" ? "bg-[#789ea5] text-white shadow-sm" : "text-[#77585e] hover:bg-white"}`}
+                >
+                  ALL TIME
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const framesData = bestSellerChartScope === "all" ? metrics.rankedFramesAllTime : metrics.rankedFramesScoped;
+              const imagesData = bestSellerChartScope === "all" ? metrics.rankedImagesAllTime : metrics.rankedImagesScoped;
+              const sizesData = bestSellerChartScope === "all" ? metrics.rankedSizesAllTime : metrics.rankedSizesScoped;
+              const frameDonut = buildDonutSegments(framesData, 70);
+              const frameTotal = framesData.reduce((s, i) => s + i.count, 0);
+              const imageDonut = buildDonutSegments(imagesData, 70);
+              const imageTotal = imagesData.reduce((s, i) => s + i.count, 0);
+              const sizeDonut = buildDonutSegments(sizesData, 70);
+              const sizeTotal = sizesData.reduce((s, i) => s + i.count, 0);
+
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <div className="bg-[#fdf7f2] rounded-2xl p-4 sm:p-5 border border-[#f9e1d3] flex flex-col">
+                    <p className="text-sm sm:text-base font-bold text-[#ca5151] mb-3">🖼️ ประเภทกรอบขายดี</p>
+                    {frameDonut.length === 0 ? (
+                      <p className="text-sm text-[#77585e]/60 py-10 text-center">ไม่มีข้อมูล</p>
+                    ) : (
+                      <div className="flex flex-col items-center gap-4 flex-1">
+                        <div className="relative w-56 h-56 sm:w-60 sm:h-60 shrink-0">
+                          <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90">
+                            {frameDonut.map((seg) => (
+                              <circle key={seg.value} cx="100" cy="100" r="70" fill="transparent" stroke={seg.color} strokeWidth="30" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
+                            ))}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                            <span className="text-2xl sm:text-3xl font-bold text-[#77585e]">{frameTotal}</span>
+                            <span className="text-xs text-[#77585e]/75 font-semibold">ชิ้น</span>
+                          </div>
+                        </div>
+                        <div className="w-full space-y-2 max-h-56 overflow-y-auto pr-1">
+                          {frameDonut.map((seg, idx) => (
+                            <div key={seg.value} className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                              <span className="inline-flex items-center gap-2 text-[#77585e] font-semibold truncate">
+                                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+                                {idx + 1}. {seg.value}
+                              </span>
+                              <span className="font-bold text-[#77585e] whitespace-nowrap">{seg.count} ({seg.percent}%)</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-[#fff9f5] rounded-2xl p-4 sm:p-5 border border-[#f9e1d3] flex flex-col">
+                    <p className="text-sm sm:text-base font-bold text-[#cc8867] mb-3">👥 สัดส่วนประเภทภาพ</p>
+                    {imageDonut.length === 0 ? (
+                      <p className="text-sm text-[#77585e]/60 py-10 text-center">ไม่มีข้อมูล</p>
+                    ) : (
+                      <div className="flex flex-col items-center gap-4 flex-1">
+                        <div className="relative w-56 h-56 sm:w-60 sm:h-60 shrink-0">
+                          <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90">
+                            {imageDonut.map((seg) => (
+                              <circle key={seg.value} cx="100" cy="100" r="70" fill="transparent" stroke={seg.color} strokeWidth="30" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
+                            ))}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                            <span className="text-2xl sm:text-3xl font-bold text-[#77585e]">{imageTotal}</span>
+                            <span className="text-xs text-[#77585e]/75 font-semibold">ชิ้น</span>
+                          </div>
+                        </div>
+                        <div className="w-full space-y-2 max-h-56 overflow-y-auto pr-1">
+                          {imageDonut.map((seg, idx) => (
+                            <div key={seg.value} className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                              <span className="inline-flex items-center gap-2 text-[#77585e] font-semibold truncate">
+                                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
+                                {idx + 1}. {seg.value}
+                              </span>
+                              <span className="font-bold text-[#77585e] whitespace-nowrap">{seg.count} ({seg.percent}%)</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-[#f3f9fa] rounded-2xl p-4 sm:p-5 border border-[#789ea5]/30 flex flex-col">
+                    <p className="text-sm sm:text-base font-bold text-[#4a6b72] mb-3">📏 อันดับขนาดงานขายดี</p>
+                    {sizeDonut.length === 0 ? (
+                      <p className="text-sm text-[#77585e]/60 py-10 text-center">ไม่มีข้อมูล</p>
+                    ) : (
+                      <div className="flex flex-col items-center gap-4 flex-1">
+                        <div className="relative w-56 h-56 sm:w-60 sm:h-60 shrink-0">
+                          <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90">
+                            {sizeDonut.map((seg) => (
+                              <circle key={seg.value} cx="100" cy="100" r="70" fill="transparent" stroke={seg.color} strokeWidth="30" strokeDasharray={seg.strokeDasharray} strokeDashoffset={seg.strokeDashoffset} />
+                            ))}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                            <span className="text-2xl sm:text-3xl font-bold text-[#4a6b72]">{sizeTotal}</span>
+                            <span className="text-xs text-[#4a6b72]/75 font-semibold">ชิ้น</span>
+                          </div>
+                        </div>
+                        <div className="w-full space-y-2 max-h-56 overflow-y-auto pr-1">
+                          {sizesData.map((item, idx) => (
+                            <div key={item.value} className="space-y-0.5">
+                              <div className="flex items-center justify-between text-xs sm:text-sm gap-2">
+                                <span className="inline-flex items-center gap-2 font-semibold text-[#77585e] truncate">
+                                  <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }} />
+                                  {idx + 1}. {item.value}
+                                </span>
+                                <span className="font-bold text-[#4a6b72] whitespace-nowrap">{item.count} ({item.percent}%)</span>
+                              </div>
+                              <p className="text-xs text-[#77585e]/70 text-right">ยอดขาย ฿{formatTHB(item.revenue)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
