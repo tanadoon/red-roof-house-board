@@ -3215,52 +3215,55 @@
         <div className="min-h-screen flex flex-col">
           {/* Header (Warm White + Brand Palette #ca5151 / #77585e / #f9e1d3) */}
           <header className="sticky top-0 z-30 border-b-2 border-[#f9e1d3] bg-white/95 backdrop-blur-md shadow-sm">
-            <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-              {/* Row 1 on mobile: Brand + Role/SignOut */}
-              <div className="flex items-center justify-between gap-2 w-full lg:w-auto">
+            <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center xl:justify-between gap-2.5">
+              {/* Row 1 on mobile & iPad: Brand + Role/SignOut */}
+              <div className="flex items-center justify-between gap-2 w-full xl:w-auto">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src="./logo-v2.jpg?v=2"
                     alt="Redroof House Logo"
                     className="h-10 sm:h-12 w-auto rounded-xl object-contain bg-white border border-[#f9e1d3] px-1.5 py-0.5 shadow-sm shrink-0"
                   />
-                  <h1 className="text-base sm:text-lg font-bold text-[#77585e] truncate">
+                  <h1 className="text-base sm:text-lg font-bold text-[#77585e] whitespace-nowrap">
                     redroofhouse studio
                   </h1>
                 </div>
 
-                {/* Mobile Role + SignOut */}
-                <div className="flex lg:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
-                  <span className={`font-bold px-2 py-0.5 rounded-md ${
+                {/* Mobile & iPad Role + SignOut */}
+                <div className="flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
+                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
                     isOwner
                       ? "bg-[#ca5151]/15 text-[#ca5151]"
                       : "bg-[#789ea5]/20 text-[#4a6b72]"
                   }`}>
                     {isOwner ? "Owner" : "Viewer"}
                   </span>
+                  <span className="text-xs text-[#77585e]/80 max-w-[150px] truncate hidden sm:inline">
+                    {authUser.email}
+                  </span>
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="text-xs font-bold text-[#ca5151] hover:underline ml-0.5"
+                    className="text-xs font-bold text-[#ca5151] hover:underline ml-0.5 whitespace-nowrap shrink-0"
                   >
-                    ออก
+                    ออกจากระบบ
                   </button>
                 </div>
               </div>
 
               {/* Month Selector (Hidden in Dashboard Mode to avoid duplicate selectors) */}
               {(!isOwner || viewMode === "board") && (
-                <div className="bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full lg:w-auto">
+                <div className="bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full xl:w-auto">
                   {isOwner ? (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-                      <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center justify-between gap-1.5 sm:flex-1 xl:flex-none">
                         <button
                           onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
                           className="px-2.5 py-1 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] font-bold shrink-0"
                         >
                           ◀
                         </button>
-                        <span className="text-sm font-bold text-[#77585e] text-center flex-1 truncate">
+                        <span className="text-sm font-bold text-[#77585e] text-center flex-1 whitespace-nowrap">
                           {formatThaiMonth(selectedMonth)}
                         </span>
                         <button
@@ -3270,7 +3273,7 @@
                           ▶
                         </button>
                       </div>
-                      <div className="flex items-center justify-center gap-1.5 sm:pl-1 sm:border-l sm:border-[#cc8867]/25">
+                      <div className="flex items-center justify-center gap-1.5 sm:pl-1.5 sm:border-l sm:border-[#cc8867]/25 shrink-0">
                         <input
                           type="month"
                           value={selectedMonth}
@@ -3282,7 +3285,7 @@
                           disabled={selectedMonth === getCurrentMonthStr()}
                           onClick={() => setSelectedMonth(getCurrentMonthStr())}
                           title="ข้ามมาเดือนปัจจุบัน"
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition ${
                             selectedMonth === getCurrentMonthStr()
                               ? "bg-white/60 text-[#77585e]/45 cursor-default"
                               : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
@@ -3300,10 +3303,10 @@
                 </div>
               )}
 
-              {/* Mode Switcher, Desktop Role & Add Task */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto lg:justify-end">
+              {/* Mode Switcher, Desktop Role & Add Task (only in Board Mode) */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between xl:justify-end gap-2 w-full xl:w-auto">
                 {isOwner && (
-                  <div className="grid grid-cols-2 sm:flex items-center bg-[#f9e1d3]/70 border border-[#cc8867]/35 rounded-xl p-1 gap-1 w-full sm:w-auto">
+                  <div className="grid grid-cols-2 sm:flex items-center bg-[#f9e1d3]/70 border border-[#cc8867]/35 rounded-xl p-1 gap-1 w-full sm:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={() => setViewMode("board")}
@@ -3330,8 +3333,8 @@
                 )}
 
                 {/* Desktop Role + Email + SignOut */}
-                <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs">
-                  <span className={`font-bold px-2 py-0.5 rounded-md ${
+                <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
+                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
                     isOwner
                       ? "bg-[#ca5151]/15 text-[#ca5151]"
                       : "bg-[#789ea5]/20 text-[#4a6b72]"
@@ -3344,16 +3347,16 @@
                   <button
                     type="button"
                     onClick={handleSignOut}
-                    className="text-xs font-bold text-[#ca5151] hover:underline ml-1"
+                    className="text-xs font-bold text-[#ca5151] hover:underline ml-1 whitespace-nowrap shrink-0"
                   >
                     ออกจากระบบ
                   </button>
                 </div>
 
-                {isOwner && (
+                {isOwner && viewMode === "board" && (
                   <button
                     onClick={() => openCreateModal("todo")}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold bg-[#ca5151] hover:bg-[#b54242] text-white shadow-md shadow-[#ca5151]/25 transition"
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap shrink-0 bg-[#ca5151] hover:bg-[#b54242] text-white shadow-md shadow-[#ca5151]/25 transition"
                   >
                     + เพิ่มงานใหม่
                   </button>
