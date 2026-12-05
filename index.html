@@ -755,6 +755,7 @@
       onSelectMonth,
       allTasks,
       allExpenses,
+      allShippingHops,
       allStatusHistory,
       onEditTask,
       onAddExpense,
@@ -781,18 +782,54 @@
         return m;
       }, []);
 
+      const combinedExpenses = useMemo(() => {
+        const taskMap = new Map();
+        allTasks.forEach((t) => taskMap.set(t.id, t));
+        const hopExpenses = (allShippingHops || [])
+          .filter((h) => (Number(h.shop_cost) || 0) > 0)
+          .map((h) => {
+            const linkedTask = taskMap.get(h.task_id);
+            const dateStr =
+              h.shipped_at && /^\d{4}-\d{2}-\d{2}$/.test(h.shipped_at)
+                ? h.shipped_at
+                : linkedTask
+                ? getEffectiveOrderDate(linkedTask)
+                : getTodayStr();
+            const labelParts = [h.carrier || "ขนส่ง"];
+            if (linkedTask && linkedTask.customer_name) {
+              labelParts.push(`คุณ${linkedTask.customer_name}`);
+            } else if (linkedTask && linkedTask.title) {
+              labelParts.push(linkedTask.title);
+            }
+            return {
+              id: `ship-hop-${h.id}`,
+              expense_date: dateStr,
+              month: dateStr.slice(0, 7),
+              title: `ค่าส่ง (${labelParts.join(" • ")})`,
+              amount: Number(h.shop_cost) || 0,
+              category: "ค่าส่งของ",
+              note: h.route_note || h.tracking_no || "",
+              isAutoShipping: true,
+            };
+          });
+        return [
+          ...allExpenses.map((e) => ({ ...e, isAutoShipping: false })),
+          ...hopExpenses,
+        ];
+      }, [allExpenses, allShippingHops, allTasks]);
+
       const availableYears = useMemo(() => {
         const set = new Set([2025, 2026, 2027, selectedYear]);
         allTasks.forEach((t) => {
           const y = Number(getEffectiveOrderDate(t).slice(0, 4));
           if (y >= 2020 && y <= 2100) set.add(y);
         });
-        allExpenses.forEach((e) => {
+        combinedExpenses.forEach((e) => {
           const y = Number((e.expense_date || e.month || "").slice(0, 4));
           if (y >= 2020 && y <= 2100) set.add(y);
         });
         return Array.from(set).sort((a, b) => b - a);
-      }, [allTasks, allExpenses, selectedYear]);
+      }, [allTasks, combinedExpenses, selectedYear]);
 
       const metrics = useMemo(() => {
         const yearPrefix = `${selectedYear}-`;
@@ -851,7 +888,7 @@
           totalShopFundGross += d < "2026-03-01" ? price * 0.4 : price * 0.6;
         });
 
-        const totalAllExpenses = allExpenses.reduce(
+        const totalAllExpenses = combinedExpenses.reduce(
           (sum, e) => sum + (Number(e.amount) || 0),
           0
         );
@@ -878,7 +915,7 @@
         const monthlyTrend = THAI_SHORT_MONTHS.map((label, idx) => {
           const mStr = `${selectedYear}-${String(idx + 1).padStart(2, "0")}`;
           const mTasks = yearlyTasks.filter((t) => getEffectiveOrderDate(t).slice(0, 7) === mStr);
-          const mExps = allExpenses.filter((e) => (e.month || (e.expense_date || "").slice(0, 7)) === mStr);
+          const mExps = combinedExpenses.filter((e) => (e.month || (e.expense_date || "").slice(0, 7)) === mStr);
           const revenue = mTasks.reduce((s, t) => s + (Number(t.agreed_price) || 0), 0);
           const expenses = mExps.reduce((s, e) => s + (Number(e.amount) || 0), 0);
           return { monthStr: mStr, label, count: mTasks.length, revenue, expenses };
@@ -892,10 +929,10 @@
             daysLate: diffDaysFromToday(t.delivery_date || t.due_date),
           }));
 
-        const monthlyExpenses = allExpenses
+        const monthlyExpenses = combinedExpenses
           .filter((e) => (e.month || (e.expense_date || "").slice(0, 7)) === selectedMonth)
           .sort((a, b) => (b.expense_date || "").localeCompare(a.expense_date || ""));
-        const yearlyExpenses = allExpenses
+        const yearlyExpenses = combinedExpenses
           .filter((e) => (e.expense_date || e.month || "").startsWith(yearPrefix))
           .sort((a, b) => (b.expense_date || "").localeCompare(a.expense_date || ""));
         const scopedExpenses = periodMode === "yearly" ? yearlyExpenses : monthlyExpenses;
@@ -951,9 +988,9 @@
           scopedExpensesTotal,
           scopedExpenseByCat: groupByCat(scopedExpenses),
           yearlyExpenseByCat: groupByCat(yearlyExpenses),
-          allTimeExpenseByCat: groupByCat(allExpenses),
+          allTimeExpenseByCat: groupByCat(combinedExpenses),
         };
-      }, [allTasks, allExpenses, allStatusHistory, selectedMonth, selectedYear, periodMode]);
+      }, [allTasks, combinedExpenses, allStatusHistory, selectedMonth, selectedYear, periodMode]);
 
       const donutSegments = useMemo(() => {
         const total = metrics.scopedExpensesTotal;
@@ -1664,16 +1701,22 @@
                         </td>
                         <td className="py-2 px-3 text-right font-bold text-[#ca5151]">฿{formatTHB(Number(exp.amount) || 0)}</td>
                         <td className="py-2 px-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm(`ลบรายจ่าย "${exp.title}"?`)) onDeleteExpense(exp.id);
-                            }}
-                            className="text-[11px] text-[#77585e]/50 hover:text-[#ca5151] font-bold px-1.5"
-                            title="ลบรายจ่าย"
-                          >
-                            ✕
-                          </button>
+                          {exp.isAutoShipping ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#789ea5]/15 text-[#4a6b72] whitespace-nowrap" title="ดึงอัตโนมัติจากค่าส่งฝั่งร้านในการ์ดงาน">
+                              จากขนส่ง
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`ลบรายจ่าย "${exp.title}"?`)) onDeleteExpense(exp.id);
+                              }}
+                              className="text-[11px] text-[#77585e]/50 hover:text-[#ca5151] font-bold px-1.5"
+                              title="ลบรายจ่าย"
+                            >
+                              ✕
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -3325,6 +3368,7 @@
               onSelectMonth={setSelectedMonth}
               allTasks={allTasks}
               allExpenses={allExpenses}
+              allShippingHops={allShippingHops}
               allStatusHistory={allStatusHistory}
               onEditTask={openEditModal}
               onAddExpense={handleAddExpense}

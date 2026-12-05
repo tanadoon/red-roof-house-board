@@ -1905,6 +1905,7 @@ export default function KanbanBoard() {
           onSelectMonth={setSelectedMonth}
           allTasks={allTasks}
           allExpenses={allExpenses}
+          allShippingHops={allShippingHops}
           allStatusHistory={allStatusHistory}
           isTaskOverdueFn={isTaskOverdue}
           onEditTask={openEditModal}
