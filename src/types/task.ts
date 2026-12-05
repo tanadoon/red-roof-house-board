@@ -15,9 +15,11 @@ export type WorkSize =
   | "A4"
   | "A5"
   | "10x15 cm"
+  | "13x18 cm"
   | "20x25 cm"
   | "25x25 cm"
   | "35x35 cm"
+  | "40x50 cm"
   | "อื่นๆ";
 
 export type PaymentStatus = "unpaid_deposit" | "deposit_paid" | "fully_paid";
@@ -28,9 +30,11 @@ export const DEFAULT_WORK_SIZES: WorkSize[] = [
   "A4",
   "A5",
   "10x15 cm",
+  "13x18 cm",
   "20x25 cm",
   "25x25 cm",
   "35x35 cm",
+  "40x50 cm",
   "อื่นๆ",
 ];
 

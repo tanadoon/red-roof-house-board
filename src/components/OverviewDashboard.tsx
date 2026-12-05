@@ -110,6 +110,26 @@ function getTopValue(values: string[]): { value: string; count: number } {
   return { value: bestVal, count: bestCount };
 }
 
+function getRankedValues(
+  values: string[]
+): { value: string; count: number; percent: number }[] {
+  const counts = new Map<string, number>();
+  let total = 0;
+  values.forEach((raw) => {
+    const v = (raw || "").trim();
+    if (!v) return;
+    counts.set(v, (counts.get(v) || 0) + 1);
+    total += 1;
+  });
+  return Array.from(counts.entries())
+    .map(([value, count]) => ({
+      value,
+      count,
+      percent: total > 0 ? Math.round((count / total) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+}
+
 function getTodayBangkokStr(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok",
@@ -265,6 +285,18 @@ export default function OverviewDashboard({
       monthlyTasks.map((t) => t.image_type || "")
     );
 
+    const bestSizeAll = getTopValue(allTasks.map((t) => t.work_size || ""));
+    const bestSizeYear = getTopValue(yearlyTasks.map((t) => t.work_size || ""));
+    const bestSizeMonth = getTopValue(
+      monthlyTasks.map((t) => t.work_size || "")
+    );
+    const rankedSizesScoped = getRankedValues(
+      scopedTasks.map((t) => t.work_size || "")
+    );
+    const rankedSizesAllTime = getRankedValues(
+      allTasks.map((t) => t.work_size || "")
+    );
+
     // Overdue active tasks
     const overdueTasks = allTasks
       .filter(
@@ -332,6 +364,11 @@ export default function OverviewDashboard({
       bestImageAll,
       bestImageYear,
       bestImageMonth,
+      bestSizeAll,
+      bestSizeYear,
+      bestSizeMonth,
+      rankedSizesScoped,
+      rankedSizesAllTime,
       scopedExpenses,
       scopedExpensesTotal,
       scopedExpenseByCat,
@@ -717,8 +754,114 @@ export default function OverviewDashboard({
                     </td>
                   )}
                 </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-bold text-[#77585e]">
+                    ขนาดงาน
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#ca5151]">
+                      {metrics.bestSizeAll.value}
+                    </span>
+                    {metrics.bestSizeAll.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestSizeAll.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#77585e]">
+                      {metrics.bestSizeYear.value}
+                    </span>
+                    {metrics.bestSizeYear.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestSizeYear.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  {periodMode === "monthly" && (
+                    <td className="py-2.5 px-3 text-center">
+                      <span className="font-bold text-[#789ea5]">
+                        {metrics.bestSizeMonth.value}
+                      </span>
+                      {metrics.bestSizeMonth.count > 0 && (
+                        <span className="block text-[10px] text-[#77585e]/70">
+                          ({metrics.bestSizeMonth.count} ชิ้น)
+                        </span>
+                      )}
+                    </td>
+                  )}
+                </tr>
               </tbody>
             </table>
+          </div>
+
+          {/* Ranked Best-Selling Work Sizes */}
+          <div className="mt-4 pt-3 border-t border-[#f9e1d3] grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="bg-[#fdf7f2] rounded-xl p-3 border border-[#f9e1d3]">
+              <p className="text-[11px] font-bold text-[#ca5151] mb-2">
+                📏 อันดับขนาดงานขายดี ({periodLabel})
+              </p>
+              {metrics.rankedSizesScoped.length === 0 ? (
+                <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {metrics.rankedSizesScoped.map((item, idx) => (
+                    <div key={item.value} className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px] gap-2">
+                        <span className="font-semibold text-[#77585e] truncate">
+                          {idx + 1}. {item.value}
+                        </span>
+                        <span className="font-bold text-[#77585e] whitespace-nowrap">
+                          {item.count} ชิ้น{" "}
+                          <span className="text-[10px] text-[#77585e]/65 font-normal">
+                            ({item.percent}%)
+                          </span>
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#ca5151]"
+                          style={{ width: `${Math.min(100, item.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-[#f3f9fa] rounded-xl p-3 border border-[#789ea5]/30">
+              <p className="text-[11px] font-bold text-[#4a6b72] mb-2">
+                📏 อันดับขนาดงานขายดี (ALL TIME)
+              </p>
+              {metrics.rankedSizesAllTime.length === 0 ? (
+                <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {metrics.rankedSizesAllTime.map((item, idx) => (
+                    <div key={item.value} className="space-y-0.5">
+                      <div className="flex items-center justify-between text-[11px] gap-2">
+                        <span className="font-semibold text-[#77585e] truncate">
+                          {idx + 1}. {item.value}
+                        </span>
+                        <span className="font-bold text-[#4a6b72] whitespace-nowrap">
+                          {item.count} ชิ้น{" "}
+                          <span className="text-[10px] text-[#77585e]/65 font-normal">
+                            ({item.percent}%)
+                          </span>
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#789ea5]"
+                          style={{ width: `${Math.min(100, item.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

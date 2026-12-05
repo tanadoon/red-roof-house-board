@@ -149,9 +149,11 @@ const SIZE_BADGE_STYLES: Record<WorkSize, string> = {
   A4: "bg-[#cc8867] text-white border-[#b57253]",
   A5: "bg-[#77585e] text-white border-[#5e4449]",
   "10x15 cm": "bg-[#f3e8ff] text-[#5b3b8c] border-[#d8b4fe]",
+  "13x18 cm": "bg-[#fce7f3] text-[#831843] border-[#f9a8d4]",
   "20x25 cm": "bg-[#ffc0b8]/80 text-[#5e3a3a] border-[#f2a79e]",
   "25x25 cm": "bg-[#ffd590]/85 text-[#664920] border-[#e8bc72]",
   "35x35 cm": "bg-[#f9e1d3] text-[#77585e] border-[#e6c3af]",
+  "40x50 cm": "bg-[#e0f2fe] text-[#075985] border-[#7dd3fc]",
   "อื่นๆ": "bg-[#fdf7f2] text-[#77585e] border-[#cc8867]/60",
 };
 
