@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  font-size: 17px;
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  html {
+    font-size: 19px;
+  }
+}
+
+@media (min-width: 1280px) {
+  html {
+    font-size: 17px;
+  }
+}
+
 body {
   background: linear-gradient(135deg, #fdf7f2 0%, #f9e1d3 45%, #f4effa 100%);
   color: #4a3539;
