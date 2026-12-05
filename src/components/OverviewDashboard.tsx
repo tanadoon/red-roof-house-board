@@ -130,6 +130,53 @@ function getRankedValues(
     .sort((a, b) => b.count - a.count);
 }
 
+function getRankedSizesWithRevenue(
+  taskList: Task[]
+): { value: string; count: number; percent: number; revenue: number }[] {
+  const map = new Map<string, { count: number; revenue: number }>();
+  let total = 0;
+  taskList.forEach((t) => {
+    const v = (t.work_size || "").trim();
+    if (!v) return;
+    const prev = map.get(v) || { count: 0, revenue: 0 };
+    map.set(v, {
+      count: prev.count + 1,
+      revenue: prev.revenue + (Number(t.agreed_price) || 0),
+    });
+    total += 1;
+  });
+  return Array.from(map.entries())
+    .map(([value, info]) => ({
+      value,
+      count: info.count,
+      revenue: info.revenue,
+      percent: total > 0 ? Math.round((info.count / total) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+}
+
+function buildDonutSegments(
+  items: { value: string; count: number; percent: number }[],
+  radius: number
+) {
+  const total = items.reduce((s, i) => s + i.count, 0);
+  if (total <= 0) return [];
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  return items.map((item, idx) => {
+    const ratio = item.count / total;
+    const dash = ratio * circumference;
+    const seg = {
+      ...item,
+      color: DONUT_COLORS[idx % DONUT_COLORS.length],
+      strokeDasharray: `${dash} ${circumference - dash}`,
+      strokeDashoffset: -offset,
+    };
+    offset += dash;
+    return seg;
+  });
+}
+
 function getTodayBangkokStr(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok",
@@ -176,6 +223,9 @@ export default function OverviewDashboard({
   onDeleteExpense,
 }: OverviewDashboardProps) {
   const [periodMode, setPeriodMode] = useState<"monthly" | "yearly">("monthly");
+  const [bestSellerChartScope, setBestSellerChartScope] = useState<
+    "scoped" | "all"
+  >("scoped");
   const [selectedYearStr, selectedMonthNumStr] = selectedMonth.split("-");
   const selectedYear = Number(selectedYearStr) || 2026;
   const selectedMonthNum = Number(selectedMonthNumStr) || 1;
@@ -290,11 +340,46 @@ export default function OverviewDashboard({
     const bestSizeMonth = getTopValue(
       monthlyTasks.map((t) => t.work_size || "")
     );
-    const rankedSizesScoped = getRankedValues(
-      scopedTasks.map((t) => t.work_size || "")
+    const rankedFramesScoped = getRankedValues(
+      scopedTasks.map((t) => t.frame_type || "")
     );
-    const rankedSizesAllTime = getRankedValues(
-      allTasks.map((t) => t.work_size || "")
+    const rankedFramesAllTime = getRankedValues(
+      allTasks.map((t) => t.frame_type || "")
+    );
+    const rankedImagesScoped = getRankedValues(
+      scopedTasks.map((t) => t.image_type || "")
+    );
+    const rankedImagesAllTime = getRankedValues(
+      allTasks.map((t) => t.image_type || "")
+    );
+    const rankedSizesScoped = getRankedSizesWithRevenue(scopedTasks);
+    const rankedSizesAllTime = getRankedSizesWithRevenue(allTasks);
+
+    // 12-month sales vs expenses trend for selectedYear
+    const monthlyTrend = THAI_SHORT_MONTHS.map((label, idx) => {
+      const mStr = `${selectedYear}-${String(idx + 1).padStart(2, "0")}`;
+      const mTasks = yearlyTasks.filter(
+        (t) => getEffectiveOrderMonth(t) === mStr
+      );
+      const mExps = allExpenses.filter(
+        (e) => (e.month || (e.expense_date || "").slice(0, 7)) === mStr
+      );
+      const revenue = mTasks.reduce(
+        (s, t) => s + (Number(t.agreed_price) || 0),
+        0
+      );
+      const expenses = mExps.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      return {
+        monthStr: mStr,
+        label,
+        count: mTasks.length,
+        revenue,
+        expenses,
+      };
+    });
+    const maxTrendValue = Math.max(
+      1,
+      ...monthlyTrend.map((d) => Math.max(d.revenue, d.expenses))
     );
 
     // Overdue active tasks
@@ -367,8 +452,14 @@ export default function OverviewDashboard({
       bestSizeAll,
       bestSizeYear,
       bestSizeMonth,
+      rankedFramesScoped,
+      rankedFramesAllTime,
+      rankedImagesScoped,
+      rankedImagesAllTime,
       rankedSizesScoped,
       rankedSizesAllTime,
+      monthlyTrend,
+      maxTrendValue,
       scopedExpenses,
       scopedExpensesTotal,
       scopedExpenseByCat,
@@ -654,6 +745,94 @@ export default function OverviewDashboard({
         </div>
       </div>
 
+      {/* Row 1.5: 12-Month Sales vs Expenses Bar Chart */}
+      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
+            <h3 className="text-sm sm:text-base font-bold text-[#77585e]">
+              📈 แนวโน้มยอดขาย vs รายจ่ายรายเดือน — ปี {selectedYear} (พ.ศ.{" "}
+              {selectedYear + 543})
+            </h3>
+          </div>
+          <div className="flex items-center gap-4 text-xs font-semibold text-[#77585e]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-sm bg-[#ca5151]" />
+              ยอดขาย
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-sm bg-[#789ea5]" />
+              รายจ่าย
+            </span>
+            <span className="text-[11px] text-[#77585e]/65 hidden sm:inline">
+              (คลิกแท่งเดือนเพื่อสลับดูเดือนนั้น)
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto pb-1">
+          <div className="grid grid-cols-12 gap-1.5 sm:gap-2 min-w-[640px] items-end h-52 pt-6 px-1">
+            {metrics.monthlyTrend.map((d) => {
+              const revH = Math.round((d.revenue / metrics.maxTrendValue) * 100);
+              const expH = Math.round(
+                (d.expenses / metrics.maxTrendValue) * 100
+              );
+              const isSelected =
+                periodMode === "monthly" && d.monthStr === selectedMonth;
+              return (
+                <button
+                  key={d.monthStr}
+                  type="button"
+                  onClick={() => {
+                    setPeriodMode("monthly");
+                    onSelectMonth(d.monthStr);
+                  }}
+                  title={`${d.label} ${selectedYear}: ยอดขาย ฿${formatTHB(d.revenue)} (${d.count} ชิ้น) • รายจ่าย ฿${formatTHB(d.expenses)}`}
+                  className={`group flex flex-col items-center h-full justify-end rounded-xl px-1 py-1.5 transition ${
+                    isSelected
+                      ? "bg-[#ffd590]/35 ring-2 ring-[#ca5151]/50"
+                      : "hover:bg-[#fdf7f2]"
+                  }`}
+                >
+                  <span className="text-[10px] font-bold text-[#77585e]/80 mb-1 whitespace-nowrap">
+                    {d.count > 0 ? `${d.count} ชิ้น` : ""}
+                  </span>
+                  <div className="w-full flex-1 flex items-end justify-center gap-1 px-0.5">
+                    <div
+                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#ca5151] group-hover:bg-[#b54242] transition-all"
+                      style={{
+                        height: d.revenue > 0 ? `${Math.max(4, revH)}%` : "2px",
+                        opacity: d.revenue > 0 ? 1 : 0.15,
+                      }}
+                    />
+                    <div
+                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#789ea5] group-hover:bg-[#5e858c] transition-all"
+                      style={{
+                        height:
+                          d.expenses > 0 ? `${Math.max(4, expH)}%` : "2px",
+                        opacity: d.expenses > 0 ? 1 : 0.15,
+                      }}
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] mt-1.5 font-bold ${
+                      isSelected ? "text-[#ca5151]" : "text-[#77585e]"
+                    }`}
+                  >
+                    {d.label}
+                  </span>
+                  <span className="text-[9px] text-[#77585e]/70 truncate max-w-full">
+                    {d.revenue > 0
+                      ? `฿${d.revenue >= 1000 ? `${(d.revenue / 1000).toFixed(1)}k` : formatTHB(d.revenue)}`
+                      : "-"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* Row 2: Best Seller + Overdue Jobs */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
@@ -795,73 +974,198 @@ export default function OverviewDashboard({
             </table>
           </div>
 
-          {/* Ranked Best-Selling Work Sizes */}
-          <div className="mt-4 pt-3 border-t border-[#f9e1d3] grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="bg-[#fdf7f2] rounded-xl p-3 border border-[#f9e1d3]">
-              <p className="text-[11px] font-bold text-[#ca5151] mb-2">
-                📏 อันดับขนาดงานขายดี ({periodLabel})
+          {/* Best Seller Visual Charts (Frame Type Bar, Image Type Donut, Work Size Bar) */}
+          <div className="mt-4 pt-4 border-t border-[#f9e1d3] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-[#77585e]">
+                📊 กราฟสัดส่วนสินค้าขายดี
               </p>
-              {metrics.rankedSizesScoped.length === 0 ? (
-                <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {metrics.rankedSizesScoped.map((item, idx) => (
-                    <div key={item.value} className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[11px] gap-2">
-                        <span className="font-semibold text-[#77585e] truncate">
-                          {idx + 1}. {item.value}
-                        </span>
-                        <span className="font-bold text-[#77585e] whitespace-nowrap">
-                          {item.count} ชิ้น{" "}
-                          <span className="text-[10px] text-[#77585e]/65 font-normal">
-                            ({item.percent}%)
-                          </span>
-                        </span>
-                      </div>
-                      <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#ca5151]"
-                          style={{ width: `${Math.min(100, item.percent)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="flex items-center bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg p-0.5 gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setBestSellerChartScope("scoped")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                    bestSellerChartScope === "scoped"
+                      ? "bg-[#ca5151] text-white shadow-sm"
+                      : "text-[#77585e] hover:bg-white"
+                  }`}
+                >
+                  {periodLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBestSellerChartScope("all")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition ${
+                    bestSellerChartScope === "all"
+                      ? "bg-[#789ea5] text-white shadow-sm"
+                      : "text-[#77585e] hover:bg-white"
+                  }`}
+                >
+                  ALL TIME
+                </button>
+              </div>
             </div>
 
-            <div className="bg-[#f3f9fa] rounded-xl p-3 border border-[#789ea5]/30">
-              <p className="text-[11px] font-bold text-[#4a6b72] mb-2">
-                📏 อันดับขนาดงานขายดี (ALL TIME)
-              </p>
-              {metrics.rankedSizesAllTime.length === 0 ? (
-                <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {metrics.rankedSizesAllTime.map((item, idx) => (
-                    <div key={item.value} className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[11px] gap-2">
-                        <span className="font-semibold text-[#77585e] truncate">
-                          {idx + 1}. {item.value}
-                        </span>
-                        <span className="font-bold text-[#4a6b72] whitespace-nowrap">
-                          {item.count} ชิ้น{" "}
-                          <span className="text-[10px] text-[#77585e]/65 font-normal">
-                            ({item.percent}%)
-                          </span>
-                        </span>
+            {(() => {
+              const framesData =
+                bestSellerChartScope === "all"
+                  ? metrics.rankedFramesAllTime
+                  : metrics.rankedFramesScoped;
+              const imagesData =
+                bestSellerChartScope === "all"
+                  ? metrics.rankedImagesAllTime
+                  : metrics.rankedImagesScoped;
+              const sizesData =
+                bestSellerChartScope === "all"
+                  ? metrics.rankedSizesAllTime
+                  : metrics.rankedSizesScoped;
+              const imageDonut = buildDonutSegments(imagesData, 44);
+              const imageTotal = imagesData.reduce((s, i) => s + i.count, 0);
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* 1. Frame Type Horizontal Bar Chart */}
+                  <div className="bg-[#fdf7f2] rounded-xl p-3 border border-[#f9e1d3] flex flex-col">
+                    <p className="text-[11px] font-bold text-[#ca5151] mb-2">
+                      🖼️ ประเภทกรอบขายดี
+                    </p>
+                    {framesData.length === 0 ? (
+                      <p className="text-[11px] text-[#77585e]/60 py-6 text-center">
+                        ไม่มีข้อมูล
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                        {framesData.map((item, idx) => (
+                          <div key={item.value} className="space-y-0.5">
+                            <div className="flex items-center justify-between text-[11px] gap-1.5">
+                              <span className="font-semibold text-[#77585e] truncate">
+                                {idx + 1}. {item.value}
+                              </span>
+                              <span className="font-bold text-[#77585e] whitespace-nowrap">
+                                {item.count}{" "}
+                                <span className="text-[10px] text-[#77585e]/65 font-normal">
+                                  ({item.percent}%)
+                                </span>
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-white overflow-hidden">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${Math.min(100, item.percent)}%`,
+                                  backgroundColor:
+                                    DONUT_COLORS[idx % DONUT_COLORS.length],
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#789ea5]"
-                          style={{ width: `${Math.min(100, item.percent)}%` }}
-                        />
+                    )}
+                  </div>
+
+                  {/* 2. Image Type Donut Chart */}
+                  <div className="bg-[#fff9f5] rounded-xl p-3 border border-[#f9e1d3] flex flex-col">
+                    <p className="text-[11px] font-bold text-[#cc8867] mb-2">
+                      👥 สัดส่วนประเภทภาพ
+                    </p>
+                    {imageDonut.length === 0 ? (
+                      <p className="text-[11px] text-[#77585e]/60 py-6 text-center">
+                        ไม่มีข้อมูล
+                      </p>
+                    ) : (
+                      <div className="flex flex-col items-center gap-2.5 flex-1 justify-center">
+                        <div className="relative w-32 h-32 shrink-0">
+                          <svg
+                            viewBox="0 0 120 120"
+                            className="w-full h-full -rotate-90"
+                          >
+                            {imageDonut.map((seg) => (
+                              <circle
+                                key={seg.value}
+                                cx="60"
+                                cy="60"
+                                r="44"
+                                fill="transparent"
+                                stroke={seg.color}
+                                strokeWidth="18"
+                                strokeDasharray={seg.strokeDasharray}
+                                strokeDashoffset={seg.strokeDashoffset}
+                              />
+                            ))}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                            <span className="text-sm font-bold text-[#77585e]">
+                              {imageTotal}
+                            </span>
+                            <span className="text-[9px] text-[#77585e]/70">
+                              ชิ้น
+                            </span>
+                          </div>
+                        </div>
+                        <div className="w-full space-y-1">
+                          {imageDonut.map((seg) => (
+                            <div
+                              key={seg.value}
+                              className="flex items-center justify-between text-[11px] gap-1"
+                            >
+                              <span className="inline-flex items-center gap-1.5 text-[#77585e] font-semibold truncate">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: seg.color }}
+                                />
+                                {seg.value}
+                              </span>
+                              <span className="font-bold text-[#77585e] whitespace-nowrap">
+                                {seg.count} ({seg.percent}%)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
+
+                  {/* 3. Work Size Horizontal Bar Chart + Revenue */}
+                  <div className="bg-[#f3f9fa] rounded-xl p-3 border border-[#789ea5]/30 flex flex-col">
+                    <p className="text-[11px] font-bold text-[#4a6b72] mb-2">
+                      📏 อันดับขนาดงานขายดี
+                    </p>
+                    {sizesData.length === 0 ? (
+                      <p className="text-[11px] text-[#77585e]/60 py-6 text-center">
+                        ไม่มีข้อมูล
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                        {sizesData.map((item, idx) => (
+                          <div key={item.value} className="space-y-0.5">
+                            <div className="flex items-center justify-between text-[11px] gap-1.5">
+                              <span className="font-semibold text-[#77585e] truncate">
+                                {idx + 1}. {item.value}
+                              </span>
+                              <span className="font-bold text-[#4a6b72] whitespace-nowrap">
+                                {item.count} ชิ้น ({item.percent}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-white overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#789ea5]"
+                                style={{
+                                  width: `${Math.min(100, item.percent)}%`,
+                                }}
+                              />
+                            </div>
+                            <p className="text-[10px] text-[#77585e]/65 text-right">
+                              ยอดขาย ฿{formatTHB(item.revenue)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
+              );
+            })()}
           </div>
         </div>
 
