@@ -330,6 +330,10 @@ export default function OverviewDashboard({
 
     let scopedShopCost = 0;
     let scopedOwnerSalary = 0;
+    let scopedShopCostPreMar = 0;
+    let scopedShopCostPostMar = 0;
+    let scopedOwnerSalaryPreMar = 0;
+    let scopedOwnerSalaryPostMar = 0;
     let hasPreMarch = false;
     let hasPostMarch = false;
     scopedTasks.forEach((t) => {
@@ -339,10 +343,14 @@ export default function OverviewDashboard({
         hasPreMarch = true;
         scopedShopCost += price * 0.4;
         scopedOwnerSalary += price * 0.6;
+        scopedShopCostPreMar += price * 0.4;
+        scopedOwnerSalaryPreMar += price * 0.6;
       } else {
         hasPostMarch = true;
         scopedShopCost += price * 0.6;
         scopedOwnerSalary += price * 0.4;
+        scopedShopCostPostMar += price * 0.6;
+        scopedOwnerSalaryPostMar += price * 0.4;
       }
     });
 
@@ -478,6 +486,10 @@ export default function OverviewDashboard({
       scopedRevenue,
       scopedShopCost,
       scopedOwnerSalary,
+      scopedShopCostPreMar,
+      scopedShopCostPostMar,
+      scopedOwnerSalaryPreMar,
+      scopedOwnerSalaryPostMar,
       hasPreMarch,
       hasPostMarch,
       totalAllExpenses,
@@ -751,9 +763,15 @@ export default function OverviewDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-[#77585e] mt-2">
             ฿{formatTHB(metrics.scopedShopCost)}
           </p>
-          <p className="text-xs text-[#77585e]/75 mt-1">
-            ก่อน 1 มี.ค. 2026 คิด 40% • ตั้งแต่ 1 มี.ค. คิด 60%
-          </p>
+          {metrics.hasPreMarch && metrics.hasPostMarch ? (
+            <p className="text-xs text-[#77585e]/80 mt-1 leading-relaxed">
+              ก่อน 1 มี.ค. (40%): ฿{formatTHB(metrics.scopedShopCostPreMar)} • ตั้งแต่ 1 มี.ค. (60%): ฿{formatTHB(metrics.scopedShopCostPostMar)}
+            </p>
+          ) : (
+            <p className="text-xs text-[#77585e]/75 mt-1">
+              ก่อน 1 มี.ค. 2026 คิด 40% • ตั้งแต่ 1 มี.ค. คิด 60%
+            </p>
+          )}
         </div>
 
         {/* Card 4: Owner Salary */}
@@ -767,9 +785,15 @@ export default function OverviewDashboard({
           <p className="text-2xl sm:text-3xl font-bold text-[#4a6b72] mt-2">
             ฿{formatTHB(metrics.scopedOwnerSalary)}
           </p>
-          <p className="text-xs text-[#4a6b72]/80 mt-1">
-            ส่วนแบ่งจากยอดขาย{periodLabel}
-          </p>
+          {metrics.hasPreMarch && metrics.hasPostMarch ? (
+            <p className="text-xs text-[#4a6b72]/85 mt-1 leading-relaxed">
+              ก่อน 1 มี.ค. (60%): ฿{formatTHB(metrics.scopedOwnerSalaryPreMar)} • ตั้งแต่ 1 มี.ค. (40%): ฿{formatTHB(metrics.scopedOwnerSalaryPostMar)}
+            </p>
+          ) : (
+            <p className="text-xs text-[#4a6b72]/80 mt-1">
+              ส่วนแบ่งจากยอดขาย{periodLabel}
+            </p>
+          )}
         </div>
 
         {/* Card 5: Accumulated Shop Fund */}
