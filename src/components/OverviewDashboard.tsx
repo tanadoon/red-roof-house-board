@@ -1,0 +1,1010 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  CreateExpenseInput,
+  EXPENSE_CATEGORIES,
+  Expense,
+  Task,
+  TaskStatus,
+  TaskStatusHistory,
+} from "@/types/task";
+
+const THAI_MONTHS = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
+const THAI_SHORT_MONTHS = [
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+];
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: "ยังไม่เริ่ม",
+  draft: "วาดดราฟ",
+  cutting: "รับดราฟแล้ว",
+  framing: "ทำกรอบ",
+  backdrop: "ทำคน",
+  ready_to_ship: "รอส่ง",
+  delivered: "ส่งแล้ว",
+};
+
+const DONUT_COLORS = [
+  "#ca5151",
+  "#cc8867",
+  "#789ea5",
+  "#d99b52",
+  "#8b6f9e",
+  "#5d8f7e",
+  "#c97a8b",
+  "#6e87b8",
+  "#b59449",
+  "#8c7a6b",
+  "#a36757",
+];
+
+function formatTHB(amount: number): string {
+  return new Intl.NumberFormat("th-TH", {
+    maximumFractionDigits: 0,
+  }).format(Math.round(amount || 0));
+}
+
+function formatThaiDate(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3) return dateStr;
+  const [y, m, d] = parts;
+  return `${d} ${THAI_SHORT_MONTHS[m - 1] || ""} ${y}`;
+}
+
+function getEffectiveOrderDate(task: Task): string {
+  if (task.order_date && /^\d{4}-\d{2}-\d{2}$/.test(task.order_date)) {
+    return task.order_date;
+  }
+  if (task.month && /^\d{4}-\d{2}$/.test(task.month)) {
+    return `${task.month}-01`;
+  }
+  return (task.created_at || "").slice(0, 10) || "2026-01-01";
+}
+
+function getEffectiveOrderMonth(task: Task): string {
+  return getEffectiveOrderDate(task).slice(0, 7);
+}
+
+function getTopValue(values: string[]): { value: string; count: number } {
+  const counts = new Map<string, number>();
+  values.forEach((raw) => {
+    const v = (raw || "").trim();
+    if (!v) return;
+    counts.set(v, (counts.get(v) || 0) + 1);
+  });
+  let bestVal = "-";
+  let bestCount = 0;
+  counts.forEach((cnt, val) => {
+    if (cnt > bestCount) {
+      bestCount = cnt;
+      bestVal = val;
+    }
+  });
+  return { value: bestVal, count: bestCount };
+}
+
+function getTodayBangkokStr(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value || "2026";
+  const m = parts.find((p) => p.type === "month")?.value || "01";
+  const d = parts.find((p) => p.type === "day")?.value || "01";
+  return `${y}-${m}-${d}`;
+}
+
+function diffDaysFromToday(dateStr?: string | null): number | null {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const today = getTodayBangkokStr();
+  const t1 = Date.parse(`${today}T00:00:00Z`);
+  const t2 = Date.parse(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(t1) || Number.isNaN(t2)) return null;
+  return Math.max(0, Math.floor((t1 - t2) / 86400000));
+}
+
+export interface OverviewDashboardProps {
+  selectedMonth: string;
+  onSelectMonth: (ym: string) => void;
+  allTasks: Task[];
+  allExpenses: Expense[];
+  allStatusHistory: TaskStatusHistory[];
+  isTaskOverdueFn: (task: Task, history: TaskStatusHistory[]) => boolean;
+  onEditTask: (task: Task) => void;
+  onAddExpense: (input: CreateExpenseInput) => Promise<void>;
+  onDeleteExpense: (expenseId: string) => Promise<void>;
+}
+
+export default function OverviewDashboard({
+  selectedMonth,
+  onSelectMonth,
+  allTasks,
+  allExpenses,
+  allStatusHistory,
+  isTaskOverdueFn,
+  onEditTask,
+  onAddExpense,
+  onDeleteExpense,
+}: OverviewDashboardProps) {
+  const [selectedYearStr, selectedMonthNumStr] = selectedMonth.split("-");
+  const selectedYear = Number(selectedYearStr) || 2026;
+  const selectedMonthNum = Number(selectedMonthNumStr) || 1;
+  const selectedThaiMonth = THAI_MONTHS[selectedMonthNum - 1] || "";
+
+  // Add Expense inline form state
+  const [showAddExpense, setShowAddExpense] = useState(false);
+  const [expDate, setExpDate] = useState(() => getTodayBangkokStr());
+  const [expTitle, setExpTitle] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expCategory, setExpCategory] = useState<string>(EXPENSE_CATEGORIES[0]);
+  const [expNote, setExpNote] = useState("");
+  const [expSaving, setExpSaving] = useState(false);
+
+  const availableYears = useMemo(() => {
+    const set = new Set<number>([2025, 2026, 2027, selectedYear]);
+    allTasks.forEach((t) => {
+      const y = Number(getEffectiveOrderDate(t).slice(0, 4));
+      if (y >= 2020 && y <= 2100) set.add(y);
+    });
+    allExpenses.forEach((e) => {
+      const y = Number((e.expense_date || e.month || "").slice(0, 4));
+      if (y >= 2020 && y <= 2100) set.add(y);
+    });
+    return Array.from(set).sort((a, b) => b - a);
+  }, [allTasks, allExpenses, selectedYear]);
+
+  const metrics = useMemo(() => {
+    const yearPrefix = `${selectedYear}-`;
+
+    const yearlyTasks = allTasks.filter((t) =>
+      getEffectiveOrderDate(t).startsWith(yearPrefix)
+    );
+    const monthlyTasks = allTasks
+      .filter((t) => getEffectiveOrderMonth(t) === selectedMonth)
+      .sort((a, b) =>
+        getEffectiveOrderDate(b).localeCompare(getEffectiveOrderDate(a))
+      );
+
+    const yearlyCount = yearlyTasks.length;
+    const yearlyRevenue = yearlyTasks.reduce(
+      (sum, t) => sum + (Number(t.agreed_price) || 0),
+      0
+    );
+
+    const monthlyCount = monthlyTasks.length;
+    const monthlyRevenue = monthlyTasks.reduce(
+      (sum, t) => sum + (Number(t.agreed_price) || 0),
+      0
+    );
+
+    let monthlyShopCost = 0;
+    let monthlyOwnerSalary = 0;
+    monthlyTasks.forEach((t) => {
+      const price = Number(t.agreed_price) || 0;
+      const d = getEffectiveOrderDate(t);
+      if (d < "2026-03-01") {
+        monthlyShopCost += price * 0.4;
+        monthlyOwnerSalary += price * 0.6;
+      } else {
+        monthlyShopCost += price * 0.6;
+        monthlyOwnerSalary += price * 0.4;
+      }
+    });
+
+    let totalShopFundGross = 0;
+    allTasks.forEach((t) => {
+      const price = Number(t.agreed_price) || 0;
+      const d = getEffectiveOrderDate(t);
+      totalShopFundGross += d < "2026-03-01" ? price * 0.4 : price * 0.6;
+    });
+
+    const totalAllExpenses = allExpenses.reduce(
+      (sum, e) => sum + (Number(e.amount) || 0),
+      0
+    );
+    const accumulatedShopFund = totalShopFundGross - totalAllExpenses;
+
+    // Best Seller
+    const bestFrameAll = getTopValue(allTasks.map((t) => t.frame_type || ""));
+    const bestFrameYear = getTopValue(
+      yearlyTasks.map((t) => t.frame_type || "")
+    );
+    const bestFrameMonth = getTopValue(
+      monthlyTasks.map((t) => t.frame_type || "")
+    );
+
+    const bestImageAll = getTopValue(allTasks.map((t) => t.image_type || ""));
+    const bestImageYear = getTopValue(
+      yearlyTasks.map((t) => t.image_type || "")
+    );
+    const bestImageMonth = getTopValue(
+      monthlyTasks.map((t) => t.image_type || "")
+    );
+
+    // Overdue active tasks
+    const overdueTasks = allTasks
+      .filter(
+        (t) => t.status !== "delivered" && isTaskOverdueFn(t, allStatusHistory)
+      )
+      .map((t) => ({
+        task: t,
+        daysLate: diffDaysFromToday(t.delivery_date || t.due_date),
+      }));
+
+    // Expenses
+    const monthlyExpenses = allExpenses
+      .filter((e) => (e.month || (e.expense_date || "").slice(0, 7)) === selectedMonth)
+      .sort((a, b) => (b.expense_date || "").localeCompare(a.expense_date || ""));
+    const monthlyExpensesTotal = monthlyExpenses.reduce(
+      (sum, e) => sum + (Number(e.amount) || 0),
+      0
+    );
+
+    const groupByCat = (list: Expense[]) => {
+      const map = new Map<string, number>();
+      list.forEach((e) => {
+        const cat = (e.category || "อื่น ๆ").trim() || "อื่น ๆ";
+        map.set(cat, (map.get(cat) || 0) + (Number(e.amount) || 0));
+      });
+      return Array.from(map.entries())
+        .map(([category, total]) => ({ category, total }))
+        .sort((a, b) => b.total - a.total);
+    };
+
+    const monthlyExpenseByCat = groupByCat(monthlyExpenses);
+    const yearlyExpenseByCat = groupByCat(
+      allExpenses.filter((e) =>
+        (e.expense_date || e.month || "").startsWith(yearPrefix)
+      )
+    );
+    const allTimeExpenseByCat = groupByCat(allExpenses);
+
+    return {
+      yearlyCount,
+      yearlyRevenue,
+      monthlyCount,
+      monthlyRevenue,
+      monthlyShopCost,
+      monthlyOwnerSalary,
+      totalAllExpenses,
+      accumulatedShopFund,
+      monthlyTasks,
+      overdueTasks,
+      bestFrameAll,
+      bestFrameYear,
+      bestFrameMonth,
+      bestImageAll,
+      bestImageYear,
+      bestImageMonth,
+      monthlyExpenses,
+      monthlyExpensesTotal,
+      monthlyExpenseByCat,
+      yearlyExpenseByCat,
+      allTimeExpenseByCat,
+    };
+  }, [allTasks, allExpenses, allStatusHistory, selectedMonth, selectedYear, isTaskOverdueFn]);
+
+  const handleSubmitExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expTitle.trim()) return;
+    const amt = Math.max(0, Number(expAmount) || 0);
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(expDate)
+      ? expDate
+      : `${selectedMonth}-01`;
+    setExpSaving(true);
+    try {
+      await onAddExpense({
+        expense_date: safeDate,
+        month: safeDate.slice(0, 7),
+        title: expTitle.trim(),
+        amount: amt,
+        category: expCategory,
+        note: expNote.trim(),
+      });
+      setExpTitle("");
+      setExpAmount("");
+      setExpNote("");
+      setShowAddExpense(false);
+    } finally {
+      setExpSaving(false);
+    }
+  };
+
+  // Build SVG donut segments for monthly expenses
+  const donutSegments = useMemo(() => {
+    const total = metrics.monthlyExpensesTotal;
+    if (total <= 0) return [];
+    const radius = 58;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+    return metrics.monthlyExpenseByCat.map((item, idx) => {
+      const ratio = item.total / total;
+      const dash = ratio * circumference;
+      const seg = {
+        ...item,
+        percent: Math.round(ratio * 1000) / 10,
+        color: DONUT_COLORS[idx % DONUT_COLORS.length],
+        strokeDasharray: `${dash} ${circumference - dash}`,
+        strokeDashoffset: -offset,
+      };
+      offset += dash;
+      return seg;
+    });
+  }, [metrics.monthlyExpenseByCat, metrics.monthlyExpensesTotal]);
+
+  const isPostMarchRate = selectedMonth >= "2026-03";
+
+  return (
+    <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+      {/* Top Banner + Quick Year/Month Selectors */}
+      <div className="bg-gradient-to-r from-[#77585e] via-[#8c676e] to-[#ca5151] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-wider text-white/80 font-semibold">
+            REDROOFHOUSE STUDIO • ACCOUNTING OVERVIEW
+          </p>
+          <h2 className="text-lg sm:text-2xl font-bold mt-0.5">
+            OVERVIEW รายเดือน — {selectedThaiMonth} {selectedYear} (พ.ศ.{" "}
+            {selectedYear + 543})
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={selectedYear}
+            onChange={(e) => {
+              const newY = Number(e.target.value);
+              onSelectMonth(
+                `${newY}-${String(selectedMonthNum).padStart(2, "0")}`
+              );
+            }}
+            className="bg-white/95 text-[#77585e] text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-white/40 focus:outline-none"
+          >
+            {availableYears.map((y) => (
+              <option key={y} value={y}>
+                ปี {y} (พ.ศ. {y + 543})
+              </option>
+            ))}
+          </select>
+          <select
+            value={selectedMonthNum}
+            onChange={(e) => {
+              const newM = Number(e.target.value);
+              onSelectMonth(
+                `${selectedYear}-${String(newM).padStart(2, "0")}`
+              );
+            }}
+            className="bg-white/95 text-[#77585e] text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-white/40 focus:outline-none"
+          >
+            {THAI_MONTHS.map((label, idx) => (
+              <option key={label} value={idx + 1}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* KPI Row (5 cards matching Google Sheet MONTHLY OVERVIEW) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {/* Yearly Summary */}
+        <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <p className="text-xs font-bold text-[#789ea5]">
+            สรุปรายปี ({selectedYear})
+          </p>
+          <div className="mt-2 space-y-1">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-[#77585e]/75">
+                รวมจำนวนชิ้น/ปี
+              </span>
+              <span className="text-lg font-bold text-[#77585e]">
+                {metrics.yearlyCount} ชิ้น
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-[#77585e]/75">
+                รวมรายได้/ปี
+              </span>
+              <span className="text-lg font-bold text-[#ca5151]">
+                ฿{formatTHB(metrics.yearlyRevenue)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Monthly Summary */}
+        <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <p className="text-xs font-bold text-[#cc8867]">
+            สรุปรายเดือน ({selectedThaiMonth})
+          </p>
+          <div className="mt-2 space-y-1">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-[#77585e]/75">
+                รวมจำนวนชิ้น/เดือน
+              </span>
+              <span className="text-lg font-bold text-[#77585e]">
+                {metrics.monthlyCount} ชิ้น
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] text-[#77585e]/75">
+                รวมยอดขาย/เดือน
+              </span>
+              <span className="text-lg font-bold text-[#ca5151]">
+                ฿{formatTHB(metrics.monthlyRevenue)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Shop Cost / Fund */}
+        <div className="bg-[#fdf7f2] border border-[#cc8867]/40 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-xs font-bold text-[#77585e]">ต้นทุนงาน (เข้าร้าน)</p>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#cc8867]/20 text-[#77585e]">
+              {isPostMarchRate ? "60%" : "40%"}
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-[#77585e] mt-2">
+            ฿{formatTHB(metrics.monthlyShopCost)}
+          </p>
+          <p className="text-[10px] text-[#77585e]/70 mt-1">
+            ก่อน 1 มี.ค. 2026 คิด 40% • ตั้งแต่ 1 มี.ค. คิด 60%
+          </p>
+        </div>
+
+        {/* Owner Salary */}
+        <div className="bg-[#f3f9fa] border border-[#789ea5]/45 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-1">
+            <p className="text-xs font-bold text-[#4a6b72]">เงินเดือนเจ้าของร้าน</p>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#789ea5]/20 text-[#4a6b72]">
+              {isPostMarchRate ? "40%" : "60%"}
+            </span>
+          </div>
+          <p className="text-2xl font-bold text-[#4a6b72] mt-2">
+            ฿{formatTHB(metrics.monthlyOwnerSalary)}
+          </p>
+          <p className="text-[10px] text-[#4a6b72]/75 mt-1">
+            ส่วนแบ่งจากยอดขายเดือน {selectedThaiMonth}
+          </p>
+        </div>
+
+        {/* Accumulated Shop Fund */}
+        <div className="bg-gradient-to-br from-[#ffd590]/45 to-[#f9e1d3]/65 border border-[#cc8867]/60 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
+          <p className="text-xs font-bold text-[#77585e]">
+            💰 เงินร้านสะสมทั้งหมด
+          </p>
+          <p className="text-2xl font-bold text-[#b34436] mt-2">
+            ฿{formatTHB(metrics.accumulatedShopFund)}
+          </p>
+          <p className="text-[10px] text-[#77585e]/80 mt-1">
+            หักรายจ่ายสะสมทั้งหมด ฿{formatTHB(metrics.totalAllExpenses)} แล้ว
+          </p>
+        </div>
+      </div>
+
+      {/* Row 2: Best Seller + Overdue Jobs */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* BEST SELLER */}
+        <div className="lg:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
+            <h3 className="text-sm font-bold text-[#77585e]">
+              🏆 BEST SELLER
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
+                  <th className="text-left py-2 px-3 font-bold">หมวดหมู่</th>
+                  <th className="text-center py-2 px-3 font-bold">ALL TIME</th>
+                  <th className="text-center py-2 px-3 font-bold">
+                    YEARLY ({selectedYear})
+                  </th>
+                  <th className="text-center py-2 px-3 font-bold">
+                    MONTHLY ({selectedThaiMonth})
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f9e1d3]/70">
+                <tr>
+                  <td className="py-2.5 px-3 font-bold text-[#77585e]">
+                    ประเภทกรอบ
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#ca5151]">
+                      {metrics.bestFrameAll.value}
+                    </span>
+                    {metrics.bestFrameAll.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestFrameAll.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#77585e]">
+                      {metrics.bestFrameYear.value}
+                    </span>
+                    {metrics.bestFrameYear.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestFrameYear.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#789ea5]">
+                      {metrics.bestFrameMonth.value}
+                    </span>
+                    {metrics.bestFrameMonth.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestFrameMonth.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-2.5 px-3 font-bold text-[#77585e]">
+                    ประเภทภาพ
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#ca5151]">
+                      {metrics.bestImageAll.value}
+                    </span>
+                    {metrics.bestImageAll.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestImageAll.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#77585e]">
+                      {metrics.bestImageYear.value}
+                    </span>
+                    {metrics.bestImageYear.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestImageYear.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">
+                    <span className="font-bold text-[#789ea5]">
+                      {metrics.bestImageMonth.value}
+                    </span>
+                    {metrics.bestImageMonth.count > 0 && (
+                      <span className="block text-[10px] text-[#77585e]/70">
+                        ({metrics.bestImageMonth.count} ชิ้น)
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Overdue Jobs */}
+        <div className="lg:col-span-5 bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
+              <h3 className="text-sm font-bold text-[#77585e]">
+                🚨 งานเกินกำหนด (ยังไม่ส่ง)
+              </h3>
+            </div>
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#ca5151]/15 text-[#ca5151]">
+              {metrics.overdueTasks.length} งาน
+            </span>
+          </div>
+          {metrics.overdueTasks.length === 0 ? (
+            <p className="text-xs text-[#77585e]/65 py-6 text-center">
+              ไม่มีงานเกินกำหนดส่งในขณะนี้ 🎉
+            </p>
+          ) : (
+            <div className="overflow-y-auto max-h-48">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-[#fff5f5] text-[#ca5151] border-b border-[#ca5151]/20">
+                    <th className="text-left py-1.5 px-2 font-bold">ชื่อลูกค้า</th>
+                    <th className="text-left py-1.5 px-2 font-bold">
+                      ประเภทกรอบ/งาน
+                    </th>
+                    <th className="text-right py-1.5 px-2 font-bold">
+                      เกินมาแล้ว
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f9e1d3]/60">
+                  {metrics.overdueTasks.map(({ task, daysLate }) => (
+                    <tr
+                      key={task.id}
+                      onClick={() => onEditTask(task)}
+                      className="hover:bg-[#fdf7f2] cursor-pointer transition"
+                    >
+                      <td className="py-2 px-2 font-bold text-[#77585e]">
+                        {task.customer_name || "-"}
+                      </td>
+                      <td className="py-2 px-2 text-[#77585e]/85 truncate max-w-[160px]">
+                        {task.frame_type || task.title}
+                      </td>
+                      <td className="py-2 px-2 text-right font-bold text-[#ca5151]">
+                        {daysLate !== null ? `${daysLate} วัน` : "เลยกำหนด"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Row 3: Monthly Orders Table */}
+      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
+            <h3 className="text-sm font-bold text-[#77585e]">
+              📦 รายการออเดอร์เดือน {selectedThaiMonth} {selectedYear} (
+              {metrics.monthlyTasks.length} รายการ)
+            </h3>
+          </div>
+          <span className="text-xs font-bold text-[#ca5151]">
+            ยอดรวม ฿{formatTHB(metrics.monthlyRevenue)}
+          </span>
+        </div>
+        {metrics.monthlyTasks.length === 0 ? (
+          <p className="text-xs text-[#77585e]/65 py-6 text-center">
+            ยังไม่มีออเดอร์ในเดือนนี้
+          </p>
+        ) : (
+          <div className="overflow-x-auto max-h-80 overflow-y-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead className="sticky top-0 bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
+                <tr>
+                  <th className="text-left py-2 px-3 font-bold">วันที่รับออเดอร์</th>
+                  <th className="text-left py-2 px-3 font-bold">ชื่อลูกค้า</th>
+                  <th className="text-left py-2 px-3 font-bold">ประเภทกรอบ</th>
+                  <th className="text-left py-2 px-3 font-bold">ประเภทภาพ</th>
+                  <th className="text-right py-2 px-3 font-bold">ราคางาน (บาท)</th>
+                  <th className="text-center py-2 px-3 font-bold">สถานะงาน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f9e1d3]/60">
+                {metrics.monthlyTasks.map((task) => (
+                  <tr
+                    key={task.id}
+                    onClick={() => onEditTask(task)}
+                    className="hover:bg-[#fdf7f2] cursor-pointer transition"
+                  >
+                    <td className="py-2 px-3 whitespace-nowrap text-[#77585e]/80">
+                      {formatThaiDate(getEffectiveOrderDate(task))}
+                    </td>
+                    <td className="py-2 px-3 font-bold text-[#77585e]">
+                      {task.customer_name || task.title}
+                    </td>
+                    <td className="py-2 px-3 text-[#77585e]/85">
+                      {task.frame_type || "-"}
+                    </td>
+                    <td className="py-2 px-3 text-[#77585e]/85">
+                      {task.image_type || "-"}
+                    </td>
+                    <td className="py-2 px-3 text-right font-bold text-[#77585e]">
+                      ฿{formatTHB(Number(task.agreed_price) || 0)}
+                    </td>
+                    <td className="py-2 px-3 text-center">
+                      <span
+                        className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          task.status === "delivered"
+                            ? "bg-[#789ea5]/20 text-[#4a6b72]"
+                            : "bg-[#ffd590]/50 text-[#8a5526]"
+                        }`}
+                      >
+                        {STATUS_LABELS[task.status] || task.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Row 4: Monthly Expenses + Donut Chart + Top Categories */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Monthly Expenses List & Add Form */}
+        <div className="xl:col-span-7 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
+              <h3 className="text-sm font-bold text-[#77585e]">
+                💸 รายจ่ายเดือน {selectedThaiMonth} {selectedYear} (รวม ฿
+                {formatTHB(metrics.monthlyExpensesTotal)})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setExpDate(`${selectedMonth}-01`);
+                setShowAddExpense((v) => !v);
+              }}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm transition"
+            >
+              {showAddExpense ? "ยกเลิก" : "+ เพิ่มรายจ่าย"}
+            </button>
+          </div>
+
+          {showAddExpense && (
+            <form
+              onSubmit={handleSubmitExpense}
+              className="bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2"
+            >
+              <input
+                type="date"
+                required
+                value={expDate}
+                onChange={(e) => setExpDate(e.target.value)}
+                className="bg-white text-xs text-[#77585e] rounded-lg px-2.5 py-2 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+              />
+              <input
+                type="text"
+                required
+                placeholder="รายการ (เช่น กรอบรูป IKEA)"
+                value={expTitle}
+                onChange={(e) => setExpTitle(e.target.value)}
+                className="bg-white text-xs text-[#77585e] rounded-lg px-2.5 py-2 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151] lg:col-span-2"
+              />
+              <input
+                type="number"
+                required
+                min="0"
+                step="any"
+                placeholder="จำนวนเงิน (บาท)"
+                value={expAmount}
+                onChange={(e) => setExpAmount(e.target.value)}
+                className="bg-white text-xs text-[#77585e] rounded-lg px-2.5 py-2 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+              />
+              <select
+                value={expCategory}
+                onChange={(e) => setExpCategory(e.target.value)}
+                className="bg-white text-xs text-[#77585e] rounded-lg px-2.5 py-2 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+              >
+                {EXPENSE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                placeholder="หมายเหตุ (ไม่บังคับ)"
+                value={expNote}
+                onChange={(e) => setExpNote(e.target.value)}
+                className="bg-white text-xs text-[#77585e] rounded-lg px-2.5 py-2 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151] sm:col-span-2 lg:col-span-4"
+              />
+              <button
+                type="submit"
+                disabled={expSaving}
+                className="px-3 py-2 rounded-lg text-xs font-bold bg-[#789ea5] hover:bg-[#61878e] text-white transition disabled:opacity-50"
+              >
+                {expSaving ? "กำลังบันทึก..." : "บันทึกรายจ่าย"}
+              </button>
+            </form>
+          )}
+
+          {metrics.monthlyExpenses.length === 0 ? (
+            <p className="text-xs text-[#77585e]/65 py-6 text-center">
+              ยังไม่มีรายการรายจ่ายในเดือนนี้
+            </p>
+          ) : (
+            <div className="overflow-x-auto max-h-80 overflow-y-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead className="sticky top-0 bg-[#fdf7f2] text-[#77585e] border-b border-[#f9e1d3]">
+                  <tr>
+                    <th className="text-left py-2 px-3 font-bold">วันที่</th>
+                    <th className="text-left py-2 px-3 font-bold">รายการ</th>
+                    <th className="text-left py-2 px-3 font-bold">หมวดหมู่</th>
+                    <th className="text-right py-2 px-3 font-bold">จำนวนเงิน</th>
+                    <th className="text-center py-2 px-2 font-bold">ลบ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#f9e1d3]/60">
+                  {metrics.monthlyExpenses.map((exp) => (
+                    <tr key={exp.id} className="hover:bg-[#fdf7f2]/70">
+                      <td className="py-2 px-3 whitespace-nowrap text-[#77585e]/80">
+                        {formatThaiDate(exp.expense_date)}
+                      </td>
+                      <td className="py-2 px-3 font-semibold text-[#77585e]">
+                        {exp.title}
+                        {exp.note ? (
+                          <span className="block text-[10px] text-[#77585e]/65 font-normal">
+                            {exp.note}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="py-2 px-3">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#f9e1d3]/70 text-[#77585e]">
+                          {exp.category}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-right font-bold text-[#ca5151]">
+                        ฿{formatTHB(Number(exp.amount) || 0)}
+                      </td>
+                      <td className="py-2 px-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`ลบรายจ่าย "${exp.title}"?`)) {
+                              onDeleteExpense(exp.id);
+                            }
+                          }}
+                          className="text-[11px] text-[#77585e]/50 hover:text-[#ca5151] font-bold px-1.5"
+                          title="ลบรายจ่าย"
+                        >
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Donut Chart + Ranked Expense Categories */}
+        <div className="xl:col-span-5 space-y-4">
+          {/* Donut Chart */}
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+            <h3 className="text-sm font-bold text-[#77585e] mb-3">
+              🍩 สัดส่วนรายจ่ายเดือน {selectedThaiMonth}
+            </h3>
+            {donutSegments.length === 0 ? (
+              <p className="text-xs text-[#77585e]/65 py-6 text-center">
+                ไม่มีข้อมูลรายจ่ายสำหรับแสดงกราฟในเดือนนี้
+              </p>
+            ) : (
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="relative w-40 h-40 shrink-0">
+                  <svg viewBox="0 0 160 160" className="w-full h-full -rotate-90">
+                    {donutSegments.map((seg) => (
+                      <circle
+                        key={seg.category}
+                        cx="80"
+                        cy="80"
+                        r="58"
+                        fill="transparent"
+                        stroke={seg.color}
+                        strokeWidth="22"
+                        strokeDasharray={seg.strokeDasharray}
+                        strokeDashoffset={seg.strokeDashoffset}
+                      />
+                    ))}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                    <span className="text-[10px] text-[#77585e]/70 font-semibold">
+                      รวมทั้งหมด
+                    </span>
+                    <span className="text-sm font-bold text-[#ca5151]">
+                      ฿{formatTHB(metrics.monthlyExpensesTotal)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 w-full space-y-1.5 max-h-44 overflow-y-auto">
+                  {donutSegments.map((seg) => (
+                    <div
+                      key={seg.category}
+                      className="flex items-center justify-between text-xs gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: seg.color }}
+                        />
+                        <span className="text-[#77585e] truncate">
+                          {seg.category}
+                        </span>
+                      </div>
+                      <span className="font-bold text-[#77585e] whitespace-nowrap">
+                        ฿{formatTHB(seg.total)}{" "}
+                        <span className="text-[10px] text-[#77585e]/65 font-normal">
+                          ({seg.percent}%)
+                        </span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Ranked Expense Categories: ALL TIME & YEARLY */}
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+            <h3 className="text-sm font-bold text-[#77585e] mb-3">
+              📊 รายการจ่ายมากที่สุดไปน้อยที่สุด
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="bg-[#fdf7f2] rounded-xl p-3 border border-[#f9e1d3]">
+                <p className="text-[11px] font-bold text-[#ca5151] mb-2">
+                  ALL TIME
+                </p>
+                <div className="space-y-1.5">
+                  {metrics.allTimeExpenseByCat.length === 0 ? (
+                    <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
+                  ) : (
+                    metrics.allTimeExpenseByCat.map((item, idx) => (
+                      <div
+                        key={item.category}
+                        className="flex items-center justify-between text-[11px] gap-2"
+                      >
+                        <span className="text-[#77585e] truncate">
+                          {idx + 1}. {item.category}
+                        </span>
+                        <span className="font-bold text-[#77585e] whitespace-nowrap">
+                          ฿{formatTHB(item.total)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-[#f3f9fa] rounded-xl p-3 border border-[#789ea5]/30">
+                <p className="text-[11px] font-bold text-[#4a6b72] mb-2">
+                  YEARLY ({selectedYear})
+                </p>
+                <div className="space-y-1.5">
+                  {metrics.yearlyExpenseByCat.length === 0 ? (
+                    <p className="text-[11px] text-[#77585e]/60">ไม่มีข้อมูล</p>
+                  ) : (
+                    metrics.yearlyExpenseByCat.map((item, idx) => (
+                      <div
+                        key={item.category}
+                        className="flex items-center justify-between text-[11px] gap-2"
+                      >
+                        <span className="text-[#77585e] truncate">
+                          {idx + 1}. {item.category}
+                        </span>
+                        <span className="font-bold text-[#4a6b72] whitespace-nowrap">
+                          ฿{formatTHB(item.total)}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -52,6 +52,9 @@ export interface Task {
   deposit_amount: number;
   shipping_paid: boolean;
   month: string; // Format: "YYYY-MM"
+  order_date?: string | null;
+  frame_type?: string;
+  image_type?: string;
   due_date: string | null;
   delivery_date: string | null;
   position: number;
@@ -74,8 +77,66 @@ export interface CreateTaskInput {
   deposit_amount: number;
   shipping_paid?: boolean;
   month: string;
+  order_date?: string | null;
+  frame_type?: string;
+  image_type?: string;
   due_date: string | null;
   delivery_date: string | null;
+}
+
+export const FRAME_TYPE_OPTIONS = [
+  "ดอกไม้ธรรมดา",
+  "สวนดอกไม้",
+  "พื้นหลัง custom",
+  "เดซี่ ทานตะวัน",
+  "เปลี่ยนดอกไม้",
+  "ใบสน",
+  "ตีม",
+  "ซุ้มประตูโค้ง",
+  "Backdrop",
+  "ไม่มีเลเยอร์ มินิมอล",
+] as const;
+
+export const IMAGE_TYPE_OPTIONS = [
+  "เดี่ยว",
+  "คู่",
+  "เพิ่มคน",
+  "ไม่มีคน",
+] as const;
+
+export const EXPENSE_CATEGORIES = [
+  "ค่าแรง part time",
+  "ค่าส่งของ",
+  "กรอบรูป",
+  "อุปกรณ์การทำงาน",
+  "กระดาษ",
+  "ตกแต่ง packaging",
+  "กาว/ เทปโฟม",
+  "กล่องพัสดุ",
+  "แผ่น mat",
+  "การ์ด/ สติ๊กเกอร์",
+  "อื่น ๆ",
+] as const;
+
+export interface Expense {
+  id: string;
+  expense_date: string; // YYYY-MM-DD
+  month: string; // YYYY-MM
+  title: string;
+  amount: number;
+  category: string;
+  note: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateExpenseInput {
+  expense_date: string;
+  month: string;
+  title: string;
+  amount: number;
+  category: string;
+  note?: string;
 }
 
 export interface SupabaseConfig {

@@ -1,7 +1,9 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import {
+  CreateExpenseInput,
   CreateTaskInput,
   DEFAULT_WORK_SIZES,
+  Expense,
   QuotaMap,
   ShippingHop,
   ShippingHopDraft,
@@ -17,6 +19,7 @@ const LOCAL_TASKS_KEY = "red_roof_house_tasks_v4";
 const LOCAL_QUOTAS_KEY = "red_roof_house_quotas_v2";
 const LOCAL_HOPS_KEY = "red_roof_house_shipping_hops_v1";
 const LOCAL_STATUS_HISTORY_KEY = "red_roof_house_status_history_v1";
+const LOCAL_EXPENSES_KEY = "red_roof_house_expenses_v1";
 const LOCAL_SUPABASE_CONFIG_KEY = "kanban_supabase_config_v1";
 
 const DEFAULT_SUPABASE_URL = "https://wlhxsjvopbpxwhxyocvi.supabase.co";
@@ -602,6 +605,9 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
           deposit_amount: input.deposit_amount,
           shipping_paid: Boolean(input.shipping_paid),
           month: input.month,
+          order_date: input.order_date || null,
+          frame_type: input.frame_type || "",
+          image_type: input.image_type || "",
           due_date: input.due_date || null,
           delivery_date: input.delivery_date || null,
           position: Date.now() % 1000000,
@@ -917,4 +923,111 @@ export async function reopenDeliveredTimer(taskId: string): Promise<void> {
       // Ignore if table not yet migrated
     }
   }
+}
+
+function loadLocalExpenses(): Expense[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_EXPENSES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Expense[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalExpenses(expenses: Expense[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(LOCAL_EXPENSES_KEY, JSON.stringify(expenses));
+}
+
+export async function fetchAllTasks(role: UserRole = "owner"): Promise<Task[]> {
+  if (role !== "owner") return [];
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from("tasks")
+      .select("*")
+      .order("order_date", { ascending: false, nullsFirst: false })
+      .order("month", { ascending: false })
+      .order("position", { ascending: true });
+    if (!error && data) {
+      return data as Task[];
+    }
+  }
+  return loadLocalTasks();
+}
+
+export async function fetchAllExpenses(
+  role: UserRole = "owner"
+): Promise<Expense[]> {
+  if (role !== "owner") return [];
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client
+      .from("expenses")
+      .select("*")
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (!error && data) {
+      const rows = data as Expense[];
+      saveLocalExpenses(rows);
+      return rows;
+    }
+  }
+  return loadLocalExpenses();
+}
+
+export async function createExpense(
+  input: CreateExpenseInput
+): Promise<Expense> {
+  const client = getSupabaseClient();
+  const payload = {
+    expense_date: input.expense_date,
+    month: input.month,
+    title: input.title.trim(),
+    amount: Math.max(0, Number(input.amount) || 0),
+    category: input.category || "อื่น ๆ",
+    note: (input.note || "").trim(),
+  };
+
+  if (client) {
+    const { data, error } = await client
+      .from("expenses")
+      .insert([payload])
+      .select()
+      .single();
+    if (!error && data) {
+      return data as Expense;
+    }
+    throw new Error(error?.message || "ไม่สามารถบันทึกรายจ่ายได้");
+  }
+
+  const nowIso = new Date().toISOString();
+  const created: Expense = {
+    id:
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `exp-${Date.now()}`,
+    ...payload,
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+  saveLocalExpenses([created, ...loadLocalExpenses()]);
+  return created;
+}
+
+export async function deleteExpense(expenseId: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client
+      .from("expenses")
+      .delete()
+      .eq("id", expenseId);
+    if (error) {
+      throw new Error(error.message || "ไม่สามารถลบรายจ่ายได้");
+    }
+  }
+  saveLocalExpenses(loadLocalExpenses().filter((e) => e.id !== expenseId));
 }

@@ -15,8 +15,12 @@ import {
   X,
 } from "lucide-react";
 import {
+  CreateExpenseInput,
   CreateTaskInput,
   DEFAULT_WORK_SIZES,
+  Expense,
+  FRAME_TYPE_OPTIONS,
+  IMAGE_TYPE_OPTIONS,
   PaymentStatus,
   QuotaMap,
   SHIPPING_CARRIERS,
@@ -31,10 +35,14 @@ import {
   WorkSize,
 } from "@/types/task";
 import {
+  createExpense,
   createTask,
+  deleteExpense,
   deleteTask,
+  fetchAllExpenses,
   fetchAllShippingHops,
   fetchAllStatusHistory,
+  fetchAllTasks,
   fetchCurrentUserRole,
   fetchPastDeliveredTasks,
   fetchQuotas,
@@ -54,6 +62,7 @@ import {
   updateQuota,
   updateTask,
 } from "@/lib/storage";
+import OverviewDashboard from "@/components/OverviewDashboard";
 
 const COLUMNS: {
   id: TaskStatus;
@@ -373,7 +382,10 @@ export default function KanbanBoard() {
   const isOwner = authRole === "owner";
 
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthStr);
+  const [viewMode, setViewMode] = useState<"board" | "dashboard">("board");
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [allTasks, setAllTasks] = useState<Task[]>([]);
+  const [allExpenses, setAllExpenses] = useState<Expense[]>([]);
   const [pastDeliveredTasks, setPastDeliveredTasks] = useState<Task[]>([]);
   const [showPastUnpaidList, setShowPastUnpaidList] = useState<boolean>(false);
   const [allShippingHops, setAllShippingHops] = useState<ShippingHop[]>([]);
@@ -432,6 +444,9 @@ export default function KanbanBoard() {
   const [formDepositAmount, setFormDepositAmount] = useState<string>("");
   const [formShippingPaid, setFormShippingPaid] = useState<boolean>(false);
   const [formMonth, setFormMonth] = useState<string>(selectedMonth);
+  const [formOrderDate, setFormOrderDate] = useState<string>("");
+  const [formFrameType, setFormFrameType] = useState<string>("");
+  const [formImageType, setFormImageType] = useState<string>("");
   const [formDueDate, setFormDueDate] = useState<string>("");
   const [formDeliveryDate, setFormDeliveryDate] = useState<string>("");
   const [formHops, setFormHops] = useState<ShippingHopDraft[]>([]);
@@ -444,6 +459,12 @@ export default function KanbanBoard() {
     setBannerError(null);
     fetchPastDeliveredTasks(monthToLoad, roleOverride)
       .then(setPastDeliveredTasks)
+      .catch(() => {});
+    fetchAllTasks(roleOverride)
+      .then(setAllTasks)
+      .catch(() => {});
+    fetchAllExpenses(roleOverride)
+      .then(setAllExpenses)
       .catch(() => {});
     try {
       const result = await fetchTasksByMonth(monthToLoad, roleOverride);
@@ -573,6 +594,12 @@ export default function KanbanBoard() {
         .catch(() => {});
       fetchPastDeliveredTasks(effectiveMonth, authRole)
         .then(setPastDeliveredTasks)
+        .catch(() => {});
+      fetchAllTasks(authRole)
+        .then(setAllTasks)
+        .catch(() => {});
+      fetchAllExpenses(authRole)
+        .then(setAllExpenses)
         .catch(() => {});
       fetchQuotas()
         .then(setQuotas)
@@ -1042,6 +1069,9 @@ export default function KanbanBoard() {
     setFormDepositAmount("");
     setFormShippingPaid(false);
     setFormMonth(selectedMonth);
+    setFormOrderDate(getTodayStr());
+    setFormFrameType("");
+    setFormImageType("");
     setFormDueDate(`${selectedMonth}-20`);
     setFormDeliveryDate(`${selectedMonth}-25`);
     setFormHops([]);
@@ -1071,6 +1101,9 @@ export default function KanbanBoard() {
     setFormDepositAmount(String(task.deposit_amount ?? ""));
     setFormShippingPaid(Boolean(task.shipping_paid));
     setFormMonth(task.month);
+    setFormOrderDate(task.order_date || "");
+    setFormFrameType(task.frame_type || "");
+    setFormImageType(task.image_type || "");
     setFormDueDate(task.due_date || "");
     setFormDeliveryDate(task.delivery_date || "");
     const existingHops = allShippingHops
@@ -1096,20 +1129,37 @@ export default function KanbanBoard() {
     return price;
   }, [formAgreedPrice, formPaymentStatus, formDepositAmount]);
 
+  const handleAddExpense = async (input: CreateExpenseInput) => {
+    if (!isOwner) return;
+    await createExpense(input);
+    const updated = await fetchAllExpenses(authRole);
+    setAllExpenses(updated);
+  };
+
+  const handleDeleteExpense = async (expenseId: string) => {
+    if (!isOwner) return;
+    await deleteExpense(expenseId);
+    const updated = await fetchAllExpenses(authRole);
+    setAllExpenses(updated);
+  };
+
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
     const phoneDigits = formCustomerPhone.replace(/\D/g, "");
-    if (!formTitle.trim() || !phoneDigits) {
-      if (!phoneDigits) setFormPhoneError("กรุณากรอกเบอร์โทรศัพท์ลูกค้า");
+    const allowEmptyPhone = Boolean(editingTask && !(editingTask.customer_phone || "").trim());
+    if (!formTitle.trim() || (!phoneDigits && !allowEmptyPhone)) {
+      if (!phoneDigits && !allowEmptyPhone) {
+        setFormPhoneError("กรุณากรอกเบอร์โทรศัพท์ลูกค้า");
+      }
       return;
     }
-    if (formPhoneType === "th" && !/^0\d{9}$/.test(phoneDigits)) {
+    if (phoneDigits && formPhoneType === "th" && !/^0\d{9}$/.test(phoneDigits)) {
       setFormPhoneError(
         "เบอร์ประเทศไทยต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0 (เช่น 0812345678)"
       );
       return;
     }
-    if (formPhoneType === "intl" && !/^\d+$/.test(phoneDigits)) {
+    if (phoneDigits && formPhoneType === "intl" && !/^\d+$/.test(phoneDigits)) {
       setFormPhoneError("เบอร์ต่างประเทศต้องเป็นตัวเลขเท่านั้น");
       return;
     }
@@ -1141,6 +1191,9 @@ export default function KanbanBoard() {
           deposit_amount: depositNum,
           shipping_paid: formShippingPaid,
           month: formMonth,
+          order_date: formOrderDate || null,
+          frame_type: formFrameType.trim(),
+          image_type: formImageType.trim(),
           due_date: formDueDate || null,
           delivery_date: formDeliveryDate || null,
         });
@@ -1180,6 +1233,9 @@ export default function KanbanBoard() {
           deposit_amount: depositNum,
           shipping_paid: formShippingPaid,
           month: formMonth,
+          order_date: formOrderDate || getTodayStr(),
+          frame_type: formFrameType.trim(),
+          image_type: formImageType.trim(),
           due_date: formDueDate || null,
           delivery_date: formDeliveryDate || null,
         };
@@ -1758,6 +1814,33 @@ export default function KanbanBoard() {
             </div>
 
             {isOwner && (
+              <div className="flex items-center bg-[#f9e1d3]/70 border border-[#cc8867]/35 rounded-xl p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("board")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    viewMode === "board"
+                      ? "bg-[#77585e] text-white shadow-sm"
+                      : "text-[#77585e] hover:bg-white/70"
+                  }`}
+                >
+                  📋 บอร์ดงาน
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("dashboard")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                    viewMode === "dashboard"
+                      ? "bg-[#ca5151] text-white shadow-sm"
+                      : "text-[#77585e] hover:bg-white/70"
+                  }`}
+                >
+                  📊 แดชบอร์ดบัญชี
+                </button>
+              </div>
+            )}
+
+            {isOwner && (
               <button
                 onClick={() => openCreateModal("todo")}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#ca5151] hover:bg-[#b03e3e] text-white shadow-md shadow-[#ca5151]/25 transition"
@@ -1785,6 +1868,21 @@ export default function KanbanBoard() {
         </div>
       )}
 
+      {/* Mode Switch: Overview Accounting Dashboard vs Track Board */}
+      {isOwner && viewMode === "dashboard" ? (
+        <OverviewDashboard
+          selectedMonth={selectedMonth}
+          onSelectMonth={setSelectedMonth}
+          allTasks={allTasks}
+          allExpenses={allExpenses}
+          allStatusHistory={allStatusHistory}
+          isTaskOverdueFn={isTaskOverdue}
+          onEditTask={openEditModal}
+          onAddExpense={handleAddExpense}
+          onDeleteExpense={handleDeleteExpense}
+        />
+      ) : (
+      <>
       {/* Dashboards Section */}
       <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
         {isOwner && pastDeliveredUnpaid.items.length > 0 && (
@@ -3166,6 +3264,8 @@ export default function KanbanBoard() {
           })}
         </div>
       </main>
+      </>
+      )}
 
       {/* Delivery Unpaid Confirmation Modal */}
       {pendingDeliveryTask && (
@@ -3515,6 +3615,57 @@ export default function KanbanBoard() {
                     <option value="medium">Medium (กลาง)</option>
                     <option value="low">Low (ทั่วไป)</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Frame Type, Image Type & Order Date (for Overview & Best Seller) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    ประเภทกรอบ
+                  </label>
+                  <input
+                    type="text"
+                    list="frame-type-options"
+                    value={formFrameType}
+                    onChange={(e) => setFormFrameType(e.target.value)}
+                    placeholder="เช่น ดอกไม้ธรรมดา"
+                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
+                  <datalist id="frame-type-options">
+                    {FRAME_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    ประเภทภาพ
+                  </label>
+                  <input
+                    type="text"
+                    list="image-type-options"
+                    value={formImageType}
+                    onChange={(e) => setFormImageType(e.target.value)}
+                    placeholder="เช่น เดี่ยว, คู่"
+                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
+                  <datalist id="image-type-options">
+                    {IMAGE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    วันที่รับออเดอร์
+                  </label>
+                  <input
+                    type="date"
+                    value={formOrderDate}
+                    onChange={(e) => setFormOrderDate(e.target.value)}
+                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
                 </div>
               </div>
 
