@@ -757,11 +757,11 @@ export default function OverviewDashboard({
           </div>
           <div className="flex items-center gap-4 text-xs font-semibold text-[#77585e]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-[#ca5151]" />
+              <span className="w-3 h-3 rounded-sm bg-[#5d8f7e]" />
               ยอดขาย
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded-sm bg-[#789ea5]" />
+              <span className="w-3 h-3 rounded-sm bg-[#ca5151]" />
               รายจ่าย
             </span>
             <span className="text-[11px] text-[#77585e]/65 hidden sm:inline">
@@ -790,7 +790,7 @@ export default function OverviewDashboard({
                   title={`${d.label} ${selectedYear}: ยอดขาย ฿${formatTHB(d.revenue)} (${d.count} ชิ้น) • รายจ่าย ฿${formatTHB(d.expenses)}`}
                   className={`group flex flex-col items-center h-full justify-end rounded-xl px-1 py-1.5 transition ${
                     isSelected
-                      ? "bg-[#ffd590]/35 ring-2 ring-[#ca5151]/50"
+                      ? "bg-[#ffd590]/35 ring-2 ring-[#5d8f7e]/60"
                       : "hover:bg-[#fdf7f2]"
                   }`}
                 >
@@ -799,14 +799,14 @@ export default function OverviewDashboard({
                   </span>
                   <div className="w-full flex-1 flex items-end justify-center gap-1 px-0.5">
                     <div
-                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#ca5151] group-hover:bg-[#b54242] transition-all"
+                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#5d8f7e] group-hover:bg-[#497868] transition-all"
                       style={{
                         height: d.revenue > 0 ? `${Math.max(4, revH)}%` : "2px",
                         opacity: d.revenue > 0 ? 1 : 0.15,
                       }}
                     />
                     <div
-                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#789ea5] group-hover:bg-[#5e858c] transition-all"
+                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#ca5151] group-hover:bg-[#b54242] transition-all"
                       style={{
                         height:
                           d.expenses > 0 ? `${Math.max(4, expH)}%` : "2px",
