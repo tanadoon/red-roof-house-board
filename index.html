@@ -896,6 +896,13 @@
           totalShopFundGross += d < "2026-03-01" ? price * 0.4 : price * 0.6;
         });
 
+        let yearlyShopCost = 0;
+        yearlyTasks.forEach((t) => {
+          const price = Number(t.agreed_price) || 0;
+          const d = getEffectiveOrderDate(t);
+          yearlyShopCost += d < "2026-03-01" ? price * 0.4 : price * 0.6;
+        });
+
         const totalAllExpenses = combinedExpenses.reduce(
           (sum, e) => sum + (Number(e.amount) || 0),
           0
@@ -948,6 +955,12 @@
           (sum, e) => sum + (Number(e.amount) || 0),
           0
         );
+        const yearlyExpensesTotal = yearlyExpenses.reduce(
+          (sum, e) => sum + (Number(e.amount) || 0),
+          0
+        );
+        const yearlyShopNet = yearlyShopCost - yearlyExpensesTotal;
+        const scopedShopNet = scopedShopCost - scopedExpensesTotal;
 
         const groupByCat = (list) => {
           const map = new Map();
@@ -977,6 +990,9 @@
           hasPostMarch,
           totalAllExpenses,
           accumulatedShopFund,
+          yearlyExpensesTotal,
+          yearlyShopNet,
+          scopedShopNet,
           scopedTasks,
           overdueTasks,
           bestFrameAll,
@@ -1145,7 +1161,7 @@
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
               <p className="text-sm sm:text-base font-bold text-[#789ea5]">
                 {periodMode === "yearly" ? "สรุปรวมทั้งหมด (All Time)" : `สรุปรายปี (${selectedYear})`}
@@ -1167,6 +1183,21 @@
                     ฿{formatTHB(periodMode === "yearly" ? metrics.allTimeRevenue : metrics.yearlyRevenue)}
                   </span>
                 </div>
+                <div className="pt-2 mt-2 border-t border-[#cc8867]/20">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold text-[#77585e]">
+                      {periodMode === "yearly" ? "รายได้สุทธิหักค่าใช้จ่าย" : "กำไร/ปี (หักค่าใช้จ่าย)"}
+                    </span>
+                    <span className={`text-lg sm:text-xl font-bold ${(periodMode === "yearly" ? metrics.accumulatedShopFund : metrics.yearlyShopNet) >= 0 ? "text-[#5d8f7e]" : "text-[#ca5151]"}`}>
+                      {(periodMode === "yearly" ? metrics.accumulatedShopFund : metrics.yearlyShopNet) < 0 ? "-" : ""}฿{formatTHB(Math.abs(periodMode === "yearly" ? metrics.accumulatedShopFund : metrics.yearlyShopNet))}
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-[#77585e]/75 mt-0.5">
+                    {periodMode === "yearly"
+                      ? `เงินร้านสะสม หักรายจ่าย ฿${formatTHB(metrics.totalAllExpenses)} แล้ว`
+                      : `เงินร้านสะสมทั้งหมด: ${metrics.accumulatedShopFund < 0 ? "-" : ""}฿${formatTHB(Math.abs(metrics.accumulatedShopFund))}`}
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -1186,6 +1217,19 @@
                     {periodMode === "yearly" ? "รวมยอดขาย/ปี" : "รวมยอดขาย/เดือน"}
                   </span>
                   <span className="text-xl sm:text-2xl font-bold text-[#ca5151]">฿{formatTHB(metrics.scopedRevenue)}</span>
+                </div>
+                <div className="pt-2 mt-2 border-t border-[#cc8867]/20">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold text-[#77585e]">
+                      {periodMode === "yearly" ? "กำไร/ปี (หักค่าใช้จ่าย)" : "คงเหลือร้านเดือนนี้"}
+                    </span>
+                    <span className={`text-lg sm:text-xl font-bold ${metrics.scopedShopNet >= 0 ? "text-[#5d8f7e]" : "text-[#ca5151]"}`}>
+                      {metrics.scopedShopNet < 0 ? "-" : ""}฿{formatTHB(Math.abs(metrics.scopedShopNet))}
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-[#77585e]/75 mt-0.5">
+                    รายได้ร้านหักรายจ่าย ฿{formatTHB(metrics.scopedExpensesTotal)} แล้ว
+                  </p>
                 </div>
               </div>
             </div>
@@ -1222,12 +1266,6 @@
               ) : (
                 <p className="text-xs text-[#4a6b72]/80 mt-1">ส่วนแบ่งจากยอดขาย{periodLabel}</p>
               )}
-            </div>
-
-            <div className="bg-gradient-to-br from-[#ffd590]/45 to-[#f9e1d3]/65 border border-[#cc8867]/60 rounded-2xl p-4 shadow-sm flex flex-col justify-between">
-              <p className="text-base sm:text-lg font-bold text-[#77585e]">💰 เงินร้านสะสมทั้งหมด</p>
-              <p className="text-2xl sm:text-3xl font-bold text-[#b34436] mt-2">฿{formatTHB(metrics.accumulatedShopFund)}</p>
-              <p className="text-xs text-[#77585e]/85 mt-1">หักรายจ่ายสะสมทั้งหมด ฿{formatTHB(metrics.totalAllExpenses)} แล้ว</p>
             </div>
           </div>
 
