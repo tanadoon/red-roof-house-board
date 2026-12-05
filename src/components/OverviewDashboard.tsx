@@ -448,6 +448,67 @@ export default function OverviewDashboard({
         daysLate: diffDaysFromToday(t.delivery_date || t.due_date),
       }));
 
+    // Unpaid / partially paid tasks (work balance or unpaid customer shipping)
+    const custShipByTask = new Map<string, number>();
+    allShippingHops.forEach((h) => {
+      const c = Number(h.customer_cost) || 0;
+      if (c > 0) {
+        custShipByTask.set(h.task_id, (custShipByTask.get(h.task_id) || 0) + c);
+      }
+    });
+
+    const unpaidTasks = allTasks
+      .map((t) => {
+        const price = Number(t.agreed_price) || 0;
+        const deposit = Number(t.deposit_amount) || 0;
+        const remainingWork =
+          t.payment_status === "fully_paid"
+            ? 0
+            : t.payment_status === "deposit_paid"
+            ? Math.max(0, price - deposit)
+            : Math.max(0, price);
+        const custShip = custShipByTask.get(t.id) || 0;
+        const remainingShipping =
+          custShip > 0 && !t.shipping_paid ? custShip : 0;
+        const totalRemaining = remainingWork + remainingShipping;
+        let statusLabel = "ค้างชำระ";
+        if (remainingWork > 0 && remainingShipping > 0) {
+          statusLabel =
+            t.payment_status === "deposit_paid"
+              ? "ค้างส่วนที่เหลือ + ค่าส่ง"
+              : "ยังไม่จ่าย + ค่าส่ง";
+        } else if (remainingWork > 0) {
+          statusLabel =
+            t.payment_status === "deposit_paid"
+              ? "มัดจำแล้ว (ค้างส่วนที่เหลือ)"
+              : "ยังไม่ชำระเงิน";
+        } else if (remainingShipping > 0) {
+          statusLabel = "ค้างค่าส่ง";
+        } else if (t.payment_status !== "fully_paid") {
+          statusLabel =
+            t.payment_status === "deposit_paid"
+              ? "มัดจำแล้ว"
+              : "ยังไม่ชำระเงิน";
+        }
+        return {
+          task: t,
+          remainingWork,
+          remainingShipping,
+          totalRemaining,
+          statusLabel,
+        };
+      })
+      .filter(
+        (item) =>
+          item.totalRemaining > 0 || item.task.payment_status !== "fully_paid"
+      )
+      .sort((a, b) => b.totalRemaining - a.totalRemaining);
+
+    const totalUnpaidAmount = unpaidTasks.reduce(
+      (sum, item) => sum + item.totalRemaining,
+      0
+    );
+
     // Expenses (manual + auto shop shipping costs)
     const monthlyExpenses = combinedExpenses
       .filter(
@@ -512,6 +573,8 @@ export default function OverviewDashboard({
       scopedShopNet,
       scopedTasks,
       overdueTasks,
+      unpaidTasks,
+      totalUnpaidAmount,
       bestFrameAll,
       bestFrameYear,
       bestFrameMonth,
@@ -537,6 +600,7 @@ export default function OverviewDashboard({
     };
   }, [
     allTasks,
+    allShippingHops,
     combinedExpenses,
     allStatusHistory,
     selectedMonth,
@@ -1105,59 +1169,144 @@ export default function OverviewDashboard({
           {/* Best Seller Visual Charts moved to full-width Row 2.5 below */}
         </div>
 
-        {/* Overdue Jobs */}
-        <div className="xl:col-span-4 bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
-              <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
-                🚨 งานเกินกำหนด (ยังไม่ส่ง)
-              </h3>
+        {/* Right Column: Overdue Jobs + Unpaid / Partially Paid Jobs */}
+        <div className="xl:col-span-4 flex flex-col gap-4">
+          {/* Overdue Jobs */}
+          <div className="bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
+                <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
+                  🚨 งานเกินกำหนด (ยังไม่ส่ง)
+                </h3>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ca5151]/15 text-[#ca5151] shrink-0">
+                {metrics.overdueTasks.length} งาน
+              </span>
             </div>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ca5151]/15 text-[#ca5151]">
-              {metrics.overdueTasks.length} งาน
-            </span>
-          </div>
-          {metrics.overdueTasks.length === 0 ? (
-            <p className="text-xs sm:text-sm text-[#77585e]/65 py-6 text-center">
-              ไม่มีงานเกินกำหนดส่งในขณะนี้ 🎉
-            </p>
-          ) : (
-            <div className="overflow-y-auto max-h-48">
-              <table className="w-full text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr className="bg-[#fff5f5] text-[#ca5151] border-b border-[#ca5151]/20">
-                    <th className="text-left py-1.5 px-2 font-bold">ชื่อลูกค้า</th>
-                    <th className="text-left py-1.5 px-2 font-bold">
-                      ประเภทกรอบ/งาน
-                    </th>
-                    <th className="text-right py-1.5 px-2 font-bold">
-                      เกินมาแล้ว
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#f9e1d3]/60">
-                  {metrics.overdueTasks.map(({ task, daysLate }) => (
-                    <tr
-                      key={task.id}
-                      onClick={() => onEditTask(task)}
-                      className="hover:bg-[#fdf7f2] cursor-pointer transition"
-                    >
-                      <td className="py-2 px-2 font-bold text-[#77585e]">
-                        {task.customer_name || "-"}
-                      </td>
-                      <td className="py-2 px-2 text-[#77585e]/85 truncate max-w-[160px]">
-                        {task.frame_type || task.title}
-                      </td>
-                      <td className="py-2 px-2 text-right font-bold text-[#ca5151]">
-                        {daysLate !== null ? `${daysLate} วัน` : "เลยกำหนด"}
-                      </td>
+            {metrics.overdueTasks.length === 0 ? (
+              <p className="text-xs sm:text-sm text-[#77585e]/65 py-4 text-center">
+                ไม่มีงานเกินกำหนดส่งในขณะนี้ 🎉
+              </p>
+            ) : (
+              <div className="overflow-y-auto max-h-48">
+                <table className="w-full text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[#fff5f5] text-[#ca5151] border-b border-[#ca5151]/20">
+                      <th className="text-left py-1.5 px-2 font-bold">ชื่อลูกค้า</th>
+                      <th className="text-left py-1.5 px-2 font-bold">
+                        ประเภทกรอบ/งาน
+                      </th>
+                      <th className="text-right py-1.5 px-2 font-bold">
+                        เกินมาแล้ว
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#f9e1d3]/60">
+                    {metrics.overdueTasks.map(({ task, daysLate }) => (
+                      <tr
+                        key={task.id}
+                        onClick={() => onEditTask(task)}
+                        className="hover:bg-[#fdf7f2] cursor-pointer transition"
+                      >
+                        <td className="py-2 px-2 font-bold text-[#77585e]">
+                          {task.customer_name || "-"}
+                        </td>
+                        <td className="py-2 px-2 text-[#77585e]/85 truncate max-w-[160px]">
+                          {task.frame_type || task.title}
+                        </td>
+                        <td className="py-2 px-2 text-right font-bold text-[#ca5151]">
+                          {daysLate !== null ? `${daysLate} วัน` : "เลยกำหนด"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Unpaid / Partially Paid Jobs */}
+          <div className="bg-white/95 border border-[#cc8867]/45 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
+                <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
+                  💳 งานค้างชำระ / เก็บเงินไม่ครบ
+                </h3>
+              </div>
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ffd590]/45 text-[#77585e] shrink-0">
+                {metrics.unpaidTasks.length} งาน
+                {metrics.totalUnpaidAmount > 0
+                  ? ` • ฿${formatTHB(metrics.totalUnpaidAmount)}`
+                  : ""}
+              </span>
             </div>
-          )}
+            {metrics.unpaidTasks.length === 0 ? (
+              <p className="text-xs sm:text-sm text-[#77585e]/65 py-4 text-center">
+                เก็บเงินครบทุกงานแล้ว 🎉
+              </p>
+            ) : (
+              <div className="overflow-y-auto max-h-56">
+                <table className="w-full text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[#fdf7f2] text-[#77585e] border-b border-[#cc8867]/25">
+                      <th className="text-left py-1.5 px-2 font-bold">ชื่อลูกค้า</th>
+                      <th className="text-left py-1.5 px-2 font-bold">งาน</th>
+                      <th className="text-right py-1.5 px-2 font-bold">ยอดค้าง</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f9e1d3]/60">
+                    {metrics.unpaidTasks.map(
+                      ({
+                        task,
+                        remainingWork,
+                        remainingShipping,
+                        totalRemaining,
+                        statusLabel,
+                      }) => (
+                        <tr
+                          key={task.id}
+                          onClick={() => onEditTask(task)}
+                          className="hover:bg-[#fdf7f2] cursor-pointer transition"
+                        >
+                          <td className="py-2 px-2 align-top">
+                            <div className="font-bold text-[#77585e]">
+                              {task.customer_name || "-"}
+                            </div>
+                            <span className="inline-block mt-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#ffd590]/40 text-[#77585e]">
+                              {statusLabel}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 align-top text-[#77585e]/85">
+                            <div className="truncate max-w-[140px]">
+                              {task.frame_type || task.title}
+                            </div>
+                            {task.status === "delivered" && (
+                              <span className="inline-block mt-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#ca5151]/15 text-[#ca5151]">
+                                ส่งแล้ว
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 align-top text-right">
+                            <div className="font-bold text-[#ca5151]">
+                              ฿{formatTHB(totalRemaining)}
+                            </div>
+                            {remainingWork > 0 && remainingShipping > 0 && (
+                              <div className="text-[11px] text-[#77585e]/75">
+                                งาน ฿{formatTHB(remainingWork)} + ส่ง ฿
+                                {formatTHB(remainingShipping)}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
