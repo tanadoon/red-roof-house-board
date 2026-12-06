@@ -63,6 +63,9 @@ import {
   updateTask,
 } from "@/lib/storage";
 import OverviewDashboard from "@/components/OverviewDashboard";
+import BatchShippingModal, {
+  BatchShippingAssignment,
+} from "@/components/BatchShippingModal";
 
 const COLUMNS: {
   id: TaskStatus;
@@ -425,6 +428,7 @@ export default function KanbanBoard() {
   const [pendingDeliveryTask, setPendingDeliveryTask] = useState<Task | null>(
     null
   );
+  const [isBatchShippingOpen, setIsBatchShippingOpen] = useState<boolean>(false);
 
   // Task Modal state
   const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
@@ -1284,6 +1288,61 @@ export default function KanbanBoard() {
 
   const getTaskCustomerShippingCost = (taskId: string) =>
     sumCustomerShippingCost(allShippingHops, taskId);
+
+  const handleSaveBatchShipping = async (
+    assignments: BatchShippingAssignment[],
+    markAsDelivered: boolean,
+    deliveryDate: string
+  ) => {
+    for (const { taskId, newHops } of assignments) {
+      const existingDrafts: ShippingHopDraft[] = allShippingHops
+        .filter((h) => h.task_id === taskId)
+        .sort((a, b) => a.hop_order - b.hop_order)
+        .map((h) => ({
+          id: h.id,
+          hop_order: h.hop_order,
+          carrier: h.carrier,
+          shipping_type: h.shipping_type,
+          route_note: h.route_note,
+          tracking_no: h.tracking_no,
+          shop_cost: Number(h.shop_cost) || 0,
+          customer_cost: Number(h.customer_cost) || 0,
+          shipped_at: h.shipped_at,
+        }));
+
+      const mergedDrafts: ShippingHopDraft[] = [
+        ...existingDrafts,
+        ...newHops,
+      ].map((h, idx) => ({
+        ...h,
+        hop_order: idx + 1,
+      }));
+
+      await replaceTaskShippingHops(taskId, mergedDrafts);
+
+      if (markAsDelivered) {
+        const targetTask = allTasks.find((t) => t.id === taskId);
+        if (targetTask && targetTask.status !== "delivered") {
+          const totalCustomerShip = mergedDrafts.reduce(
+            (s, h) => s + (Number(h.customer_cost) || 0),
+            0
+          );
+          const isNowAllPaid =
+            getRemainingBalance(targetTask) === 0 &&
+            (totalCustomerShip === 0 || Boolean(targetTask.shipping_paid));
+          await updateTask(taskId, {
+            status: "delivered",
+            delivery_date: targetTask.delivery_date || deliveryDate,
+          });
+          await recordTaskStatusTransition(taskId, "delivered", isNowAllPaid);
+        }
+      }
+    }
+
+    await loadBoard(selectedMonth);
+    fetchAllShippingHops().then(setAllShippingHops).catch(() => {});
+    fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
+  };
 
   const commitStatusChange = async (
     taskId: string,
@@ -2521,15 +2580,26 @@ export default function KanbanBoard() {
             )}
           </div>
 
-          <button
-            onClick={() => loadBoard(selectedMonth)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#77585e] bg-[#f9e1d3]/60 hover:bg-[#f9e1d3] transition"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-            <span>รีเฟรช</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setIsBatchShippingOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#789ea5] hover:bg-[#61838a] text-white shadow-sm transition whitespace-nowrap"
+              >
+                <span>📦 ส่งของพร้อมกัน</span>
+              </button>
+            )}
+            <button
+              onClick={() => loadBoard(selectedMonth)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#77585e] bg-[#f9e1d3]/60 hover:bg-[#f9e1d3] transition whitespace-nowrap"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              <span>รีเฟรช</span>
+            </button>
+          </div>
         </div>
 
         {/* Mobile & iPad Stage Filter Pills */}
@@ -4356,6 +4426,14 @@ export default function KanbanBoard() {
           </div>
         </div>
       )}
+      {/* Batch Shipping Modal */}
+      <BatchShippingModal
+        isOpen={isBatchShippingOpen}
+        onClose={() => setIsBatchShippingOpen(false)}
+        allTasks={allTasks}
+        allShippingHops={allShippingHops}
+        onSave={handleSaveBatchShipping}
+      />
     </div>
   );
 }
