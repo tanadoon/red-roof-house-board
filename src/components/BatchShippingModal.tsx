@@ -42,6 +42,21 @@ interface BatchLeg {
   taskIds: string[];
 }
 
+const THAI_MONTHS = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "ยังไม่เริ่ม",
   draft: "วาดดราฟ",
@@ -150,6 +165,8 @@ export default function BatchShippingModal({
   onSave,
 }: BatchShippingModalProps) {
   const [taskSearch, setTaskSearch] = useState("");
+  const [yearFilter, setYearFilter] = useState<string>("all");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
   const [includeDelivered, setIncludeDelivered] = useState(false);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [legs, setLegs] = useState<BatchLeg[]>(() => [
@@ -162,6 +179,8 @@ export default function BatchShippingModal({
   useEffect(() => {
     if (isOpen) {
       setTaskSearch("");
+      setYearFilter("all");
+      setMonthFilter("all");
       setIncludeDelivered(false);
       setSelectedTaskIds([]);
       setLegs([createInitialLeg(getTodayStr(), [], 0)]);
@@ -185,10 +204,25 @@ export default function BatchShippingModal({
     return map;
   }, [allTasks]);
 
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    allTasks.forEach((t) => {
+      const y = (t.month || t.order_date || "").slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [allTasks]);
+
   const candidateTasks = useMemo(() => {
     const q = taskSearch.trim().toLowerCase();
     return allTasks
       .filter((t) => includeDelivered || t.status !== "delivered")
+      .filter((t) => {
+        const ym = t.month || (t.order_date || "").slice(0, 7);
+        if (yearFilter !== "all" && !ym.startsWith(yearFilter)) return false;
+        if (monthFilter !== "all" && ym.slice(5, 7) !== monthFilter) return false;
+        return true;
+      })
       .filter((t) => {
         if (!q) return true;
         return (
@@ -206,7 +240,7 @@ export default function BatchShippingModal({
           b.delivery_date || b.due_date || "9999-12-31"
         );
       });
-  }, [allTasks, includeDelivered, taskSearch]);
+  }, [allTasks, includeDelivered, yearFilter, monthFilter, taskSearch]);
 
   const readyToShipIds = useMemo(
     () =>
@@ -532,6 +566,30 @@ export default function BatchShippingModal({
                   className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl pl-9 pr-3 py-1.5 text-xs sm:text-sm text-[#4a3539] focus:outline-none focus:border-[#789ea5] focus:bg-white"
                 />
               </div>
+              <select
+                value={yearFilter}
+                onChange={(e) => setYearFilter(e.target.value)}
+                className="bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-[#77585e] focus:outline-none focus:border-[#789ea5]"
+              >
+                <option value="all">ปี: ทั้งหมด</option>
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    ปี {y} (พ.ศ. {Number(y) + 543})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                className="bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-[#77585e] focus:outline-none focus:border-[#789ea5]"
+              >
+                <option value="all">เดือน: ทั้งหมด</option>
+                {THAI_MONTHS.map((m, idx) => (
+                  <option key={m} value={String(idx + 1).padStart(2, "0")}>
+                    {m}
+                  </option>
+                ))}
+              </select>
               <label className="inline-flex items-center gap-1.5 text-xs text-[#77585e] font-medium cursor-pointer select-none">
                 <input
                   type="checkbox"
