@@ -55,6 +55,7 @@ export interface Task {
   deposit_amount: number;
   shipping_paid: boolean;
   month: string; // Format: "YYYY-MM"
+  original_month?: string; // เดือนแรกที่เปิดงาน (Format: "YYYY-MM")
   order_date?: string | null;
   frame_type?: string;
   image_type?: string;
@@ -80,6 +81,7 @@ export interface CreateTaskInput {
   deposit_amount: number;
   shipping_paid?: boolean;
   month: string;
+  original_month?: string;
   order_date?: string | null;
   frame_type?: string;
   image_type?: string;

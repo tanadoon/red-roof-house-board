@@ -15,6 +15,7 @@ create table if not exists public.tasks (
   payment_status text not null check (payment_status in ('unpaid_deposit', 'deposit_paid', 'fully_paid')) default 'unpaid_deposit',
   deposit_amount numeric(12, 2) not null default 0,
   month text not null,
+  original_month text not null default '',
   due_date date,
   delivery_date date,
   position integer default 0,

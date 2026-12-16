@@ -193,6 +193,16 @@ function formatThaiMonth(ym: string): string {
   return `${THAI_MONTHS[m - 1]} ${y} (พ.ศ. ${y + 543})`;
 }
 
+function formatShortThaiMonth(ym?: string | null): string {
+  if (!ym) return "";
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m) return ym;
+  return `${THAI_SHORT_MONTHS[m - 1] || m} ${String((y + 543) % 100).padStart(
+    2,
+    "0"
+  )}`;
+}
+
 function formatShortDate(dateStr: string | null): string {
   if (!dateStr) return "ไม่ระบุ";
   const parts = dateStr.split("-").map(Number);
@@ -1388,6 +1398,7 @@ export default function KanbanBoard() {
           deposit_amount: depositNum,
           shipping_paid: formShippingPaid,
           month: formMonth,
+          original_month: formMonth,
           order_date: formOrderDate || getTodayStr(),
           frame_type: formFrameType.trim(),
           image_type: formImageType.trim(),
@@ -2914,7 +2925,9 @@ export default function KanbanBoard() {
                       const paymentStatus: PaymentStatus =
                         task.payment_status || "unpaid_deposit";
                       const remainingBalance = getRemainingBalance(task);
-                      const isCarriedOver = task.month < selectedMonth;
+                      const originMonth =
+                        (task.original_month || "").trim() || task.month;
+                      const isCarriedOver = originMonth < selectedMonth;
                       const taskHops = isOwner
                         ? allShippingHops
                             .filter((h) => h.task_id === task.id)
@@ -3040,7 +3053,7 @@ export default function KanbanBoard() {
 
                               {isCarriedOver && (
                                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#f3e8ff] text-[#5b3b8c] border border-[#d8b4fe]">
-                                  ยกมาจาก {task.month}
+                                  ยกมาจาก {formatShortThaiMonth(originMonth)}
                                 </span>
                               )}
 
@@ -4468,6 +4481,9 @@ export default function KanbanBoard() {
                   const lastStoppedAt = isTimerStopped
                     ? taskTimeline[taskTimeline.length - 1].exited_at
                     : null;
+                  const originMonth =
+                    (editingTask.original_month || "").trim() ||
+                    editingTask.month;
                   return (
                     <div className="p-3.5 rounded-2xl bg-[#789ea5]/10 border border-[#789ea5]/35 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4487,6 +4503,15 @@ export default function KanbanBoard() {
                             </span>
                           )}
                         </span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#5b3b8c] bg-[#f3e8ff]/70 border border-[#d8b4fe] rounded-xl px-2.5 py-1.5">
+                        เริ่มคิวตั้งแต่: {formatThaiMonth(originMonth)}
+                        {editingTask.month &&
+                          editingTask.month !== originMonth && (
+                            <span className="text-[#77585e] ml-1.5">
+                              • บอร์ดปัจจุบัน: {formatThaiMonth(editingTask.month)}
+                            </span>
+                          )}
                       </div>
                       {taskTimeline.length === 0 ? (
                         <p className="text-[11px] text-[#77585e]/75">

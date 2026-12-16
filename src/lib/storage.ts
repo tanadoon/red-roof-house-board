@@ -33,6 +33,22 @@ function getCurrentYearMonth(): string {
   return `${y}-${m}`;
 }
 
+export function getCurrentBangkokMonth(): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Bangkok",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    if (y && m) return `${y}-${m}`;
+  } catch {
+    // Fallback to local time if Intl fails
+  }
+  return getCurrentYearMonth();
+}
+
 export function getDefaultQuotas(): QuotaMap {
   return {
     A2: 10,
@@ -488,6 +504,9 @@ export function saveLocalTasks(tasks: Task[]): void {
 }
 
 function filterTasksWithCarryOver(allTasks: Task[], targetMonth: string): Task[] {
+  if (targetMonth > getCurrentBangkokMonth()) {
+    return allTasks.filter((t) => t.month === targetMonth);
+  }
   return allTasks.filter(
     (t) =>
       t.month === targetMonth ||
@@ -528,6 +547,7 @@ export async function fetchTasksByMonth(
           deposit_amount: 0,
           shipping_paid: false,
           month: row.month || month,
+          original_month: row.original_month || row.month || month,
           due_date: row.due_date || null,
           delivery_date: row.delivery_date || null,
           position: row.position ?? 0,
@@ -543,10 +563,11 @@ export async function fetchTasksByMonth(
       };
     }
 
-    const { data, error } = await client
-      .from("tasks")
-      .select("*")
-      .or(`month.eq.${month},and(month.lt.${month},status.neq.delivered)`)
+    const isFutureMonth = month > getCurrentBangkokMonth();
+    const baseQuery = client.from("tasks").select("*");
+    const { data, error } = await (isFutureMonth
+      ? baseQuery.eq("month", month)
+      : baseQuery.or(`month.eq.${month},and(month.lt.${month},status.neq.delivered)`))
       .order("position", { ascending: true })
       .order("created_at", { ascending: true });
 
@@ -620,6 +641,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
           deposit_amount: input.deposit_amount,
           shipping_paid: Boolean(input.shipping_paid),
           month: input.month,
+          original_month: (input.original_month || input.month || "").trim(),
           order_date: input.order_date || null,
           frame_type: input.frame_type || "",
           image_type: input.image_type || "",
@@ -657,6 +679,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
     deposit_amount: Number(input.deposit_amount) || 0,
     shipping_paid: Boolean(input.shipping_paid),
     month: input.month,
+    original_month: (input.original_month || input.month || "").trim(),
     due_date: input.due_date || null,
     delivery_date: input.delivery_date || null,
     position: allLocal.length,

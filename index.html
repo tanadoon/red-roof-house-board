@@ -263,6 +263,22 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
+    function getCurrentBangkokMonth() {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Bangkok",
+          year: "numeric",
+          month: "2-digit",
+        }).formatToParts(new Date());
+        const y = parts.find((p) => p.type === "year")?.value;
+        const m = parts.find((p) => p.type === "month")?.value;
+        if (y && m) return `${y}-${m}`;
+      } catch {
+        // Fallback
+      }
+      return getCurrentMonthStr();
+    }
+
     function getTodayStr() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -272,6 +288,13 @@
       const [y, m] = ym.split("-").map(Number);
       if (!y || !m) return ym;
       return `${THAI_MONTHS[m - 1]} ${y} (พ.ศ. ${y + 543})`;
+    }
+
+    function formatShortThaiMonth(ym) {
+      if (!ym) return "";
+      const [y, m] = ym.split("-").map(Number);
+      if (!y || !m) return ym;
+      return `${THAI_SHORT_MONTHS[m - 1] || m} ${String((y + 543) % 100).padStart(2, "0")}`;
     }
 
     function formatShortDate(dateStr) {
@@ -725,6 +748,9 @@
     }
 
     function filterTasksWithCarryOver(allTasks, monthToLoad) {
+      if (monthToLoad > getCurrentBangkokMonth()) {
+        return allTasks.filter((t) => t.month === monthToLoad);
+      }
       return allTasks.filter(
         (t) =>
           t.month === monthToLoad ||
@@ -3084,10 +3110,11 @@
             await Promise.all(bgPromises);
             return;
           }
-          const { data, error } = await client
-            .from("tasks")
-            .select("*")
-            .or(`month.eq.${monthToLoad},and(month.lt.${monthToLoad},status.neq.delivered)`)
+          const isFutureMonth = monthToLoad > getCurrentBangkokMonth();
+          const baseQuery = client.from("tasks").select("*");
+          const { data, error } = await (isFutureMonth
+            ? baseQuery.eq("month", monthToLoad)
+            : baseQuery.or(`month.eq.${monthToLoad},and(month.lt.${monthToLoad},status.neq.delivered)`))
             .order("position", { ascending: true });
           if (!error && data) {
             setTasks(dedupeTasksById(data));
@@ -3950,6 +3977,7 @@
               deposit_amount: depositNum,
               shipping_paid: formShippingPaid,
               month: formMonth,
+              original_month: formMonth,
               order_date: formOrderDate || getTodayStr(),
               frame_type: formFrameType.trim(),
               image_type: formImageType.trim(),
@@ -5203,7 +5231,8 @@
                           const agreedPrice = Number(task.agreed_price) || 0;
                           const paymentStatus = task.payment_status || "unpaid_deposit";
                           const remainingBalance = getRemainingBalance(task);
-                          const isCarriedOver = task.month < selectedMonth;
+                          const originMonth = (task.original_month || "").trim() || task.month;
+                          const isCarriedOver = originMonth < selectedMonth;
                           const taskHops = isOwner
                             ? allShippingHops
                                 .filter((h) => h.task_id === task.id)
@@ -5296,7 +5325,7 @@
                                   </span>
                                   {isCarriedOver && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#f3e8ff] text-[#5b3b8c] border border-[#d8b4fe]">
-                                      ยกมาจาก {task.month}
+                                      ยกมาจาก {formatShortThaiMonth(originMonth)}
                                     </span>
                                   )}
                                   {hasCustomerShipping && (
@@ -6391,6 +6420,8 @@
                     const lastStoppedAt = isTimerStopped
                       ? taskTimeline[taskTimeline.length - 1].exited_at
                       : null;
+                    const originMonth =
+                      (editingTask.original_month || "").trim() || editingTask.month;
                     return (
                       <div className="p-3.5 rounded-2xl bg-[#789ea5]/10 border border-[#789ea5]/35 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -6403,6 +6434,14 @@
                               <span className="ml-1 text-[#6b9078] font-bold">(หยุดจับเวลาแล้ว)</span>
                             )}
                           </span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#5b3b8c] bg-[#f3e8ff]/70 border border-[#d8b4fe] rounded-xl px-2.5 py-1.5">
+                          เริ่มคิวตั้งแต่: {formatThaiMonth(originMonth)}
+                          {editingTask.month && editingTask.month !== originMonth && (
+                            <span className="text-[#77585e] ml-1.5">
+                              • บอร์ดปัจจุบัน: {formatThaiMonth(editingTask.month)}
+                            </span>
+                          )}
                         </div>
                         {taskTimeline.length === 0 ? (
                           <p className="text-[11px] text-[#77585e]/75">
