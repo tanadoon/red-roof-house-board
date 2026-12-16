@@ -1852,7 +1852,7 @@ export default function KanbanBoard() {
                       onChange={(e) =>
                         e.target.value && setSelectedMonth(e.target.value)
                       }
-                      className="flex-1 sm:flex-none bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+                      className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
                     />
                     <button
                       type="button"
@@ -3373,8 +3373,8 @@ export default function KanbanBoard() {
 
       {/* Delivery Unpaid Confirmation Modal */}
       {pendingDeliveryTask && (
-        <div className="fixed inset-0 z-50 bg-[#4a3539]/55 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-[#ca5151] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-[#4a3539]/55 backdrop-blur-sm flex items-center justify-center p-4 overflow-x-hidden">
+          <div className="bg-white border-2 border-[#ca5151] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 overflow-x-hidden">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ffd590]/60 text-[#ca5151] border border-[#cc8867] mb-2">
@@ -3504,8 +3504,8 @@ export default function KanbanBoard() {
 
       {/* Create / Edit Task Modal */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden">
+          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden">
             <div className="flex items-center justify-between pb-3 border-b border-[#f9e1d3]">
               <h2 className="text-base font-bold text-[#77585e]">
                 {editingTask ? "แก้ไขรายละเอียดงาน" : "เพิ่มคิวงานใหม่"}
@@ -3766,7 +3766,7 @@ export default function KanbanBoard() {
                       ) && <option value={formImageType}>{formImageType}</option>}
                   </select>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     วันที่รับออเดอร์
                   </label>
@@ -3774,7 +3774,7 @@ export default function KanbanBoard() {
                     type="date"
                     value={formOrderDate}
                     onChange={(e) => setFormOrderDate(e.target.value)}
-                    className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
               </div>
@@ -3931,7 +3931,7 @@ export default function KanbanBoard() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     ประจำเดือน
                   </label>
@@ -3940,11 +3940,11 @@ export default function KanbanBoard() {
                     required
                     value={formMonth}
                     onChange={(e) => setFormMonth(e.target.value)}
-                    className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     วันครบกำหนดทำเสร็จ
                   </label>
@@ -3952,11 +3952,11 @@ export default function KanbanBoard() {
                     type="date"
                     value={formDueDate}
                     onChange={(e) => setFormDueDate(e.target.value)}
-                    className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-[#ca5151] mb-1">
                     วันที่ต้องส่งถึงมือลูกค้า *
                   </label>
@@ -3964,7 +3964,7 @@ export default function KanbanBoard() {
                     type="date"
                     value={formDeliveryDate}
                     onChange={(e) => setFormDeliveryDate(e.target.value)}
-                    className="w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                    className="block w-full min-w-0 max-w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
               </div>
@@ -4106,7 +4106,7 @@ export default function KanbanBoard() {
                             </select>
                           </div>
 
-                          <div>
+                          <div className="min-w-0">
                             <label className="block text-[10px] font-semibold text-[#77585e] mb-0.5">
                               วันที่ส่งจริง
                             </label>
@@ -4116,7 +4116,7 @@ export default function KanbanBoard() {
                               onChange={(e) =>
                                 updateHopField(idx, "shipped_at", e.target.value)
                               }
-                              className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1.5 text-xs text-[#4a3539]"
+                              className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1.5 text-xs text-[#4a3539]"
                             />
                           </div>
                         </div>

@@ -517,7 +517,7 @@ export default function BatchShippingModal({
         {/* Body */}
         <form
           onSubmit={handleSubmit}
-          className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5 bg-[#fdfaf7]"
+          className="overflow-y-auto overflow-x-hidden flex-1 p-4 sm:p-5 space-y-5 bg-[#fdfaf7]"
         >
           {/* Step 1: Select Tasks */}
           <div className="bg-white border border-[#f9e1d3] rounded-2xl p-4 space-y-3">
@@ -758,7 +758,7 @@ export default function BatchShippingModal({
                         </select>
                       </div>
 
-                      <div>
+                      <div className="min-w-0">
                         <label className="block text-[11px] font-bold text-[#77585e] mb-1">
                           วันที่ส่งจริง
                         </label>
@@ -768,7 +768,7 @@ export default function BatchShippingModal({
                           onChange={(e) =>
                             updateLeg(leg.id, { shipped_at: e.target.value })
                           }
-                          className="w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#4a3539]"
+                          className="block w-full min-w-0 max-w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#4a3539]"
                         />
                       </div>
 

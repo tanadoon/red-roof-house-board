@@ -15,9 +15,11 @@
   <style>
     html {
       font-size: 17px;
+      width: 100%;
       max-width: 100%;
       overflow-x: clip;
       overscroll-behavior-x: none;
+      touch-action: pan-y;
     }
     @media (min-width: 768px) and (max-width: 1279px) {
       html {
@@ -33,9 +35,24 @@
       font-family: 'IBM Plex Sans Thai', sans-serif;
       background: linear-gradient(135deg, #fdf7f2 0%, #f9e1d3 45%, #f4effa 100%);
       color: #4a3539;
+      width: 100%;
       max-width: 100%;
       overflow-x: clip;
       overscroll-behavior-x: none;
+      touch-action: pan-y;
+    }
+    .overflow-x-auto {
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    input[type="date"],
+    input[type="month"] {
+      max-width: 100%;
+      min-width: 0;
+      min-height: 2.35rem;
+      box-sizing: border-box;
+      -webkit-appearance: none;
+      appearance: none;
     }
     #root {
       width: 100%;
@@ -2245,7 +2262,7 @@
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5 bg-[#fdfaf7]">
+            <form onSubmit={handleSubmit} className="overflow-y-auto overflow-x-hidden flex-1 p-4 sm:p-5 space-y-5 bg-[#fdfaf7]">
               <div className="bg-white border border-[#f9e1d3] rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -2449,13 +2466,13 @@
                             </select>
                           </div>
 
-                          <div>
+                          <div className="min-w-0">
                             <label className="block text-[11px] font-bold text-[#77585e] mb-1">วันที่ส่งจริง</label>
                             <input
                               type="date"
                               value={leg.shipped_at}
                               onChange={(e) => updateLeg(leg.id, { shipped_at: e.target.value })}
-                              className="w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#4a3539]"
+                              className="block w-full min-w-0 max-w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#4a3539]"
                             />
                           </div>
 
@@ -4313,7 +4330,7 @@
                           type="month"
                           value={selectedMonth}
                           onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                          className="flex-1 sm:flex-none bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+                          className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
                         />
                         <button
                           type="button"
@@ -5577,8 +5594,8 @@
 
           {/* Create / Edit Task Modal */}
           {isTaskModalOpen && (
-            <div className="fixed inset-0 z-50 bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-              <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="fixed inset-0 z-50 bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden">
+              <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden">
                 <div className="flex items-center justify-between pb-3 border-b border-[#f9e1d3]">
                   <h2 className="text-base font-bold text-[#77585e]">
                     {editingTask ? "แก้ไขรายละเอียดงาน" : "เพิ่มคิวงานใหม่"}
@@ -5788,13 +5805,13 @@
                         )}
                       </select>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-xs font-bold text-[#77585e] mb-1">วันที่รับออเดอร์</label>
                       <input
                         type="date"
                         value={formOrderDate}
                         onChange={(e) => setFormOrderDate(e.target.value)}
-                        className="w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539]"
+                        className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539]"
                       />
                     </div>
                   </div>
@@ -5905,31 +5922,31 @@
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-xs font-bold text-[#77585e] mb-1">ประจำเดือน</label>
                       <input
                         type="month"
                         value={formMonth}
                         onChange={(e) => setFormMonth(e.target.value)}
-                        className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
+                        className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-xs font-bold text-[#77585e] mb-1">วันกำหนดทำเสร็จ</label>
                       <input
                         type="date"
                         value={formDueDate}
                         onChange={(e) => setFormDueDate(e.target.value)}
-                        className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
+                        className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <label className="block text-xs text-[#ca5151] font-bold mb-1">วันที่ต้องส่งถึงมือลูกค้า</label>
                       <input
                         type="date"
                         value={formDeliveryDate}
                         onChange={(e) => setFormDeliveryDate(e.target.value)}
-                        className="w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
+                        className="block w-full min-w-0 max-w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539]"
                       />
                     </div>
                   </div>
@@ -6044,13 +6061,13 @@
                                 </select>
                               </div>
 
-                              <div>
+                              <div className="min-w-0">
                                 <label className="block text-[10px] font-semibold text-[#77585e] mb-0.5">วันที่ส่งจริง</label>
                                 <input
                                   type="date"
                                   value={hop.shipped_at || ""}
                                   onChange={(e) => updateHopField(idx, "shipped_at", e.target.value)}
-                                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1.5 text-xs text-[#4a3539]"
+                                  className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1.5 text-xs text-[#4a3539]"
                                 />
                               </div>
                             </div>

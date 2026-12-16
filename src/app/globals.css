@@ -4,9 +4,11 @@
 
 html {
   font-size: 17px;
+  width: 100%;
   max-width: 100%;
   overflow-x: clip;
   overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 
 @media (min-width: 768px) and (max-width: 1279px) {
@@ -24,9 +26,26 @@ html {
 body {
   background: linear-gradient(135deg, #fdf7f2 0%, #f9e1d3 45%, #f4effa 100%);
   color: #4a3539;
+  width: 100%;
   max-width: 100%;
   overflow-x: clip;
   overscroll-behavior-x: none;
+  touch-action: pan-y;
+}
+
+.overflow-x-auto {
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+input[type="date"],
+input[type="month"] {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.35rem;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 select {
