@@ -89,6 +89,13 @@ const COLUMNS: {
     badgeBg: "bg-[#e9d5ff] text-[#5b3b8c] border border-[#d8b4fe]",
   },
   {
+    id: "waiting_draft",
+    title: "รอรับดราฟ",
+    accent: "border-t-[#60a5fa]",
+    headerBg: "bg-[#eff6ff]",
+    badgeBg: "bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd]",
+  },
+  {
     id: "cutting",
     title: "รับดราฟแล้ว",
     accent: "border-t-[#789ea5]",
@@ -2644,12 +2651,12 @@ export default function KanbanBoard() {
         </div>
       </section>
 
-      {/* Main Kanban Columns (7 Workflow Stages) */}
+      {/* Main Kanban Columns (8 Workflow Stages) */}
       <main className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 pb-12 flex-1">
         <div
           className={
             mobileStageTab === "all"
-              ? "flex 2xl:grid 2xl:grid-cols-7 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory items-start"
+              ? "flex 2xl:grid 2xl:grid-cols-8 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory items-start"
               : "grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start"
           }
         >
