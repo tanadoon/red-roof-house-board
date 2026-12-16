@@ -262,34 +262,29 @@ function dedupeTasksById(list: Task[]): Task[] {
 }
 
 function getOrderChannelBadge(channel?: string | null): {
-  icon: string;
   label: string;
   className: string;
 } {
   const val = (channel || "Line").trim() || "Line";
   if (val === "Line") {
     return {
-      icon: "💬",
       label: "Line",
       className: "text-[#2c6b45] bg-[#d9f7e6] border-[#8cd9ad]",
     };
   }
   if (val === "Tiktok") {
     return {
-      icon: "🎵",
       label: "Tiktok",
       className: "text-[#2d2638] bg-[#f1effa] border-[#c4b5fd]",
     };
   }
   if (val === "IG") {
     return {
-      icon: "📸",
       label: "IG",
       className: "text-[#8a2d5c] bg-[#fce7f3] border-[#f9a8d4]",
     };
   }
   return {
-    icon: "📌",
     label: val,
     className: "text-[#77585e] bg-[#fdf7f2] border-[#cc8867]/45",
   };
@@ -3138,9 +3133,8 @@ export default function KanbanBoard() {
                                   );
                                   return (
                                     <span
-                                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border truncate max-w-full ${chBadge.className}`}
+                                      className={`inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-md border truncate max-w-full ${chBadge.className}`}
                                     >
-                                      <span>{chBadge.icon}</span>
                                       <span className="truncate">
                                         {chBadge.label}
                                       </span>
