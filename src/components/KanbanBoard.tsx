@@ -3950,6 +3950,58 @@ export default function KanbanBoard() {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-[#77585e] mb-1">
+                  รายละเอียดบรีฟเพิ่มเติม
+                </label>
+                <textarea
+                  rows={2}
+                  value={formDesc}
+                  onChange={(e) => setFormDesc(e.target.value)}
+                  placeholder="จดบันทึกบรีฟลูกค้า สีกรอบ หรือข้อความการ์ด..."
+                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="min-w-0">
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    ประจำเดือน
+                  </label>
+                  <input
+                    type="month"
+                    required
+                    value={formMonth}
+                    onChange={(e) => setFormMonth(e.target.value)}
+                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    วันครบกำหนดทำเสร็จ
+                  </label>
+                  <input
+                    type="date"
+                    value={formDueDate}
+                    onChange={(e) => setFormDueDate(e.target.value)}
+                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
+                </div>
+
+                <div className="min-w-0">
+                  <label className="block text-xs font-bold text-[#ca5151] mb-1">
+                    วันที่ต้องส่งถึงมือลูกค้า *
+                  </label>
+                  <input
+                    type="date"
+                    value={formDeliveryDate}
+                    onChange={(e) => setFormDeliveryDate(e.target.value)}
+                    className="block w-full min-w-0 max-w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
+                  />
+                </div>
+              </div>
+
               {/* Price & Deposit Section */}
               <div className="p-3.5 rounded-2xl bg-[#f3e8ff]/50 border border-[#d8b4fe] space-y-3">
                 <div className="flex items-center justify-between">
@@ -4099,58 +4151,6 @@ export default function KanbanBoard() {
                     </>
                   )}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="min-w-0">
-                  <label className="block text-xs font-bold text-[#77585e] mb-1">
-                    ประจำเดือน
-                  </label>
-                  <input
-                    type="month"
-                    required
-                    value={formMonth}
-                    onChange={(e) => setFormMonth(e.target.value)}
-                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label className="block text-xs font-bold text-[#77585e] mb-1">
-                    วันครบกำหนดทำเสร็จ
-                  </label>
-                  <input
-                    type="date"
-                    value={formDueDate}
-                    onChange={(e) => setFormDueDate(e.target.value)}
-                    className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
-                  />
-                </div>
-
-                <div className="min-w-0">
-                  <label className="block text-xs font-bold text-[#ca5151] mb-1">
-                    วันที่ต้องส่งถึงมือลูกค้า *
-                  </label>
-                  <input
-                    type="date"
-                    value={formDeliveryDate}
-                    onChange={(e) => setFormDeliveryDate(e.target.value)}
-                    className="block w-full min-w-0 max-w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#77585e] mb-1">
-                  รายละเอียดบรีฟเพิ่มเติม
-                </label>
-                <textarea
-                  rows={2}
-                  value={formDesc}
-                  onChange={(e) => setFormDesc(e.target.value)}
-                  placeholder="จดบันทึกบรีฟลูกค้า สีกรอบ หรือข้อความการ์ด..."
-                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
-                />
               </div>
 
               {/* Multi-Hop Shipping Log Section */}
