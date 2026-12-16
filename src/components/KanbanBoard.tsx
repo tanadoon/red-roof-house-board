@@ -2810,7 +2810,7 @@ export default function KanbanBoard() {
         <div
           className={
             mobileStageTab === "all"
-              ? "flex 2xl:grid 2xl:grid-cols-8 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory items-start"
+              ? "flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory items-start"
               : "grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start"
           }
         >
@@ -2870,7 +2870,7 @@ export default function KanbanBoard() {
                 }}
                 className={`snap-start shrink-0 min-w-0 ${
                   mobileStageTab === "all"
-                    ? "w-[85vw] sm:w-[300px] 2xl:w-auto"
+                    ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
                     : "w-full"
                 } rounded-2xl bg-white/85 backdrop-blur-sm border-t-4 ${
                   col.accent
@@ -3094,18 +3094,81 @@ export default function KanbanBoard() {
                               : "bg-white border-[#f9e1d3] hover:border-[#cc8867]"
                           }`}
                         >
-                          {/* Row 1: Badges + Edit Button */}
-                          <div className="flex items-center justify-between gap-1.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span
-                                className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                                  SIZE_BADGE_STYLES[workSize] ||
-                                  SIZE_BADGE_STYLES.A4
-                                }`}
-                              >
-                                {workSize}
-                              </span>
+                          {/* Header: Customer Title + Edit Button */}
+                          <div className="flex items-start justify-between gap-2">
+                            <h3
+                              onClick={() => {
+                                if (isOwner) openEditModal(task);
+                              }}
+                              className={`font-bold text-sm leading-snug break-words min-w-0 transition ${
+                                isOwner
+                                  ? "cursor-pointer hover:text-[#ca5151]"
+                                  : ""
+                              } ${
+                                task.status === "delivered"
+                                  ? "text-[#77585e]/75"
+                                  : "text-[#4a3539]"
+                              }`}
+                            >
+                              {formatCustomerTitle(task.customer_name, task.title)}
+                            </h3>
 
+                            {isOwner && (
+                              <button
+                                onClick={() => openEditModal(task)}
+                                className="text-xs px-2 py-0.5 rounded-lg bg-[#fdf7f2] border border-[#f9e1d3] hover:bg-[#f9e1d3]/70 text-[#77585e] hover:text-[#ca5151] font-semibold shrink-0"
+                              >
+                                แก้ไข
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Spec Tags Row: Channel, Work Size, Frame Type, Image Type */}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {isOwner &&
+                              (() => {
+                                const chBadge = getOrderChannelBadge(
+                                  task.order_channel
+                                );
+                                return (
+                                  <span
+                                    className={`inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-md border truncate max-w-full ${chBadge.className}`}
+                                  >
+                                    <span className="truncate">
+                                      {chBadge.label}
+                                    </span>
+                                  </span>
+                                );
+                              })()}
+
+                            <span
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                                SIZE_BADGE_STYLES[workSize] ||
+                                SIZE_BADGE_STYLES.A4
+                              }`}
+                            >
+                              {workSize}
+                            </span>
+
+                            {(task.frame_type || "").trim() && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-[#fdf7f2] text-[#77585e] border-[#cc8867]/45">
+                                {task.frame_type}
+                              </span>
+                            )}
+
+                            {(task.image_type || "").trim() && (
+                              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md border bg-[#eef6f8] text-[#4a6b72] border-[#789ea5]/45">
+                                {task.image_type}
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Status / Alert Tags Row */}
+                          {(isCarriedOver ||
+                            hasCustomerShipping ||
+                            nearDueState ||
+                            dueState === "overdue") && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               {isCarriedOver && (
                                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#f3e8ff] text-[#5b3b8c] border border-[#d8b4fe]">
                                   ยกมาจาก {formatShortThaiMonth(originMonth)}
@@ -3120,7 +3183,7 @@ export default function KanbanBoard() {
 
                               {nearDueState && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#ffd590] text-[#9a4a1a] border border-[#cc8867]">
-                                  ⏰ ใกล้กำหนดส่ง
+                                  ใกล้กำหนดส่ง
                                 </span>
                               )}
 
@@ -3129,105 +3192,45 @@ export default function KanbanBoard() {
                                   className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
                                     task.status === "delivered"
                                       ? "bg-[#ca5151]/15 text-[#ca5151] border border-[#ca5151]/35"
-                                      : "bg-[#ca5151] text-white animate-pulse"
+                                      : "bg-[#ca5151] text-white"
                                   }`}
                                 >
-                                  {task.status === "delivered"
-                                    ? "เลยกำหนด"
-                                    : "🚨 เลยกำหนด"}
+                                  เลยกำหนด
                                 </span>
                               )}
                             </div>
+                          )}
 
-                            {isOwner && (
-                              <button
-                                onClick={() => openEditModal(task)}
-                                className="text-xs px-1.5 py-0.5 rounded hover:bg-[#f9e1d3]/60 text-[#77585e] hover:text-[#ca5151] font-semibold shrink-0"
-                              >
-                                แก้ไข
-                              </button>
-                            )}
-                          </div>
+                          {/* Details: Brief, Phone & Shipping Address */}
+                          {(task.description ||
+                            (isOwner && task.customer_phone) ||
+                            (isOwner && task.shipping_address)) && (
+                            <div className="space-y-1.5">
+                              {task.description && (
+                                <p className="text-xs text-[#5d4449] bg-[#fdf7f2]/85 border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 whitespace-pre-wrap break-words leading-relaxed">
+                                  {task.description}
+                                </p>
+                              )}
 
-                          {/* Row 2: Customer Title, Order Channel, Phone & Shipping Address */}
-                          <div className="space-y-1">
-                            <h3
-                              onClick={() => {
-                                if (isOwner) openEditModal(task);
-                              }}
-                              className={`font-bold text-sm leading-relaxed transition ${
-                                isOwner
-                                  ? "cursor-pointer hover:text-[#ca5151]"
-                                  : ""
-                              } ${
-                                task.status === "delivered"
-                                  ? "text-[#77585e]/75"
-                                  : "text-[#4a3539]"
-                              }`}
-                            >
-                              {formatCustomerTitle(task.customer_name, task.title)}
-                            </h3>
-
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {isOwner &&
-                                (() => {
-                                  const chBadge = getOrderChannelBadge(
-                                    task.order_channel
-                                  );
-                                  return (
-                                    <span
-                                      className={`inline-flex items-center text-[11px] font-bold px-2 py-0.5 rounded-md border truncate max-w-full ${chBadge.className}`}
-                                    >
-                                      <span className="truncate">
-                                        {chBadge.label}
-                                      </span>
-                                    </span>
-                                  );
-                                })()}
                               {isOwner && task.customer_phone && (
-                                <a
-                                  href={`tel:${task.customer_phone}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="text-xs font-bold text-[#77585e] bg-[#f9e1d3]/80 border border-[#cc8867]/40 px-2 py-0.5 rounded-md hover:bg-[#ffd590]/60 transition"
-                                >
-                                  โทร: {task.customer_phone}
-                                </a>
+                                <div>
+                                  <a
+                                    href={`tel:${task.customer_phone}`}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-block text-xs font-bold text-[#77585e] bg-[#f9e1d3]/80 border border-[#cc8867]/40 px-2 py-0.5 rounded-md hover:bg-[#ffd590]/60 transition"
+                                  >
+                                    โทร: {task.customer_phone}
+                                  </a>
+                                </div>
+                              )}
+
+                              {isOwner && task.shipping_address && (
+                                <p className="text-[11px] text-[#77585e]/90 bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1 break-words">
+                                  ที่อยู่: {task.shipping_address}
+                                </p>
                               )}
                             </div>
-
-                            {isOwner && task.shipping_address && (
-                              <p className="text-[11px] text-[#77585e]/85 bg-[#fdf7f2] border border-[#f9e1d3] rounded-lg px-2 py-1 line-clamp-2">
-                                ที่อยู่: {task.shipping_address}
-                              </p>
-                            )}
-
-                            {task.description && (
-                              <p
-                                className={`text-xs text-[#77585e]/80 ${
-                                  isOwner
-                                    ? "line-clamp-1"
-                                    : "line-clamp-3 bg-[#fdf7f2]/70 rounded-lg px-2 py-1 border border-[#f9e1d3]/70"
-                                }`}
-                              >
-                                {task.description}
-                              </p>
-                            )}
-
-                            {!isOwner && (
-                              <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#77585e]">
-                                <span className="bg-[#f9e1d3]/40 px-2 py-0.5 rounded-md">
-                                  กำหนดเสร็จ:{" "}
-                                  <strong>{formatShortDate(task.due_date)}</strong>
-                                </span>
-                                <span className="bg-[#f9e1d3]/40 px-2 py-0.5 rounded-md">
-                                  ส่งถึงมือลูกค้า:{" "}
-                                  <strong>
-                                    {formatShortDate(task.delivery_date)}
-                                  </strong>
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                          )}
 
                           {/* Row 3: Compact Payment Summary (Owner only) */}
                           {isOwner && (task.status === "delivered" ? (
@@ -3244,10 +3247,10 @@ export default function KanbanBoard() {
                                   <>
                                     <div>
                                       <p className="text-[11px] font-bold text-[#ca5151]">
-                                        🚨 ค่างานที่เหลือ: ยังไม่เก็บ
+                                        ค้างชำระค่างาน
                                       </p>
                                       <p className="text-xs font-bold text-[#77585e]">
-                                        ค้าง ฿{formatTHB(remainingBalance)}{" "}
+                                        ฿{formatTHB(remainingBalance)}{" "}
                                         <span className="font-normal text-[10px] text-[#77585e]/75">
                                           (จาก ฿{formatTHB(agreedPrice)})
                                         </span>
@@ -3258,15 +3261,15 @@ export default function KanbanBoard() {
                                       onClick={() => handleMarkFullyPaid(task)}
                                       className="shrink-0 text-[11px] px-2 py-1 rounded-lg bg-[#ca5151] hover:bg-[#b03e3e] text-white font-bold shadow-sm transition"
                                     >
-                                      เก็บค่างานแล้ว
+                                      รับครบ
                                     </button>
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-[11px] text-[#4a6b72] font-bold">
-                                      ✓ ค่างานมัดจำที่เหลือ: เก็บครบแล้ว
+                                    <span className="text-[11px] text-[#4a6b72] font-bold whitespace-nowrap">
+                                      ชำระค่างานครบแล้ว
                                     </span>
-                                    <span className="text-xs font-bold text-[#77585e]">
+                                    <span className="text-xs font-bold text-[#77585e] whitespace-nowrap">
                                       ฿{formatTHB(agreedPrice)}
                                     </span>
                                   </>
@@ -3279,8 +3282,7 @@ export default function KanbanBoard() {
                                   task.shipping_paid ? (
                                     <>
                                       <span className="text-[11px] text-[#4a6b72] font-bold">
-                                        ✓ ค่าส่งลูกค้าออก: เก็บแล้ว (฿
-                                        {formatTHB(taskHopCustCost)})
+                                        ค่าส่งเก็บแล้ว ฿{formatTHB(taskHopCustCost)}
                                       </span>
                                       <button
                                         type="button"
@@ -3295,8 +3297,7 @@ export default function KanbanBoard() {
                                   ) : (
                                     <>
                                       <span className="text-[11px] text-[#ca5151] font-bold">
-                                        🚨 ค่าส่งลูกค้าออก: ยังไม่เก็บ ฿
-                                        {formatTHB(taskHopCustCost)}
+                                        ค้างค่าส่ง ฿{formatTHB(taskHopCustCost)}
                                       </span>
                                       <button
                                         type="button"
@@ -3311,7 +3312,7 @@ export default function KanbanBoard() {
                                   )
                                 ) : (
                                   <span className="text-[11px] text-[#77585e]/70 font-medium">
-                                    ✓ ค่าส่ง: ไม่มีเก็บเพิ่มจากลูกค้า
+                                    ค่าส่ง: ไม่มีเก็บเพิ่ม
                                   </span>
                                 )}
                               </div>
@@ -3319,7 +3320,7 @@ export default function KanbanBoard() {
                               {remainingBalance > 0 && isShippingUnpaid && (
                                 <div className="pt-1.5 border-t border-[#cc8867]/40 flex items-center justify-between gap-2">
                                   <span className="text-[11px] font-bold text-[#ca5151]">
-                                    รวมเก็บก้อนเดียว: ฿
+                                    รวมค้าง ฿
                                     {formatTHB(
                                       remainingBalance + taskHopCustCost
                                     )}
@@ -3339,7 +3340,7 @@ export default function KanbanBoard() {
                               {remainingBalance === 0 ? (
                                 <div className="px-2.5 py-1.5 rounded-xl bg-[#789ea5]/15 border border-[#789ea5]/35 flex items-center justify-between text-xs">
                                   <span className="text-[#4a6b72] font-semibold">
-                                    ค่างานชำระครบแล้ว
+                                    ชำระครบแล้ว
                                   </span>
                                   <span className="font-bold text-[#77585e]">
                                     ฿{formatTHB(agreedPrice)}
@@ -3350,8 +3351,8 @@ export default function KanbanBoard() {
                                   <div className="text-xs">
                                     <span className="text-[#5b3b8c] font-medium">
                                       {paymentStatus === "deposit_paid"
-                                        ? "คงเหลือตอนส่ง: "
-                                        : "ยังไม่มัดจำ: "}
+                                        ? "คงเหลือ "
+                                        : "ยังไม่มัดจำ "}
                                     </span>
                                     <span className="font-bold text-[#ca5151]">
                                       ฿{formatTHB(remainingBalance)}
@@ -3377,8 +3378,8 @@ export default function KanbanBoard() {
                                 >
                                   <span className="font-semibold">
                                     {task.shipping_paid
-                                      ? `✓ เก็บค่าส่งแล้ว: ฿${formatTHB(taskHopCustCost)}`
-                                      : `+ ค่าส่งที่ต้องเก็บเพิ่ม: ฿${formatTHB(taskHopCustCost)}`}
+                                      ? `เก็บค่าส่งแล้ว ฿${formatTHB(taskHopCustCost)}`
+                                      : `ค้างค่าส่ง ฿${formatTHB(taskHopCustCost)}`}
                                   </span>
                                   {!task.shipping_paid && (
                                     <button
@@ -3400,7 +3401,7 @@ export default function KanbanBoard() {
                                   onClick={() => handleMarkAllPaid(task)}
                                   className="w-full py-1 px-2.5 rounded-lg bg-[#ca5151] hover:bg-[#b03e3e] text-white text-[11px] font-bold shadow-sm transition"
                                 >
-                                  รับครบทั้งก้อน (ค่างาน + ค่าส่ง ฿
+                                  รับครบทั้งก้อน (฿
                                   {formatTHB(
                                     remainingBalance + taskHopCustCost
                                   )}
@@ -3468,7 +3469,7 @@ export default function KanbanBoard() {
                             </div>
                           )}
 
-                          {/* Row 5: Lane Duration Pill + Footer (Short Delivery Date + Status Dropdown) */}
+                          {/* Row 5: Lane Duration Pill */}
                           {(() => {
                             const taskHistory = allStatusHistory
                               .filter((h) => h.task_id === task.id)
@@ -3512,7 +3513,7 @@ export default function KanbanBoard() {
                                   type="button"
                                   onClick={() => openEditModal(task)}
                                   title="คลิกเพื่อดูประวัติเวลาทุกเลน"
-                                  className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
+                                  className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
                                     isDeliveredPaidStopped
                                       ? "bg-[#6b9078]/12 text-[#4c6b57] border-[#6b9078]/35"
                                       : task.status === "delivered" &&
@@ -3523,27 +3524,22 @@ export default function KanbanBoard() {
                                       : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3] hover:border-[#cc8867]"
                                   }`}
                                 >
-                                  <span>
-                                    {isDeliveredPaidStopped ? "✓" : "⏱"}
-                                  </span>
-                                  <span>
-                                    {isDeliveredPaidStopped
-                                      ? stoppedAt
-                                        ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
-                                        : "จ่ายครบแล้ว (หยุดจับเวลา)"
-                                      : task.status === "delivered" &&
-                                        isDeliveredButUnpaid
-                                      ? `รอเก็บเงิน ${durText}`
-                                      : isStaleInLane
-                                      ? `ค้างเลนนี้ ${durText}`
-                                      : `ในเลนนี้ ${durText}`}
-                                  </span>
+                                  {isDeliveredPaidStopped
+                                    ? stoppedAt
+                                      ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
+                                      : "จ่ายครบแล้ว (หยุดจับเวลา)"
+                                    : task.status === "delivered" &&
+                                      isDeliveredButUnpaid
+                                    ? `รอเก็บเงิน ${durText}`
+                                    : isStaleInLane
+                                    ? `ค้างเลนนี้ ${durText}`
+                                    : `ในเลนนี้ ${durText}`}
                                 </button>
                                 {taskHistory.length > 1 && (
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(task)}
-                                    className="text-[10px] text-[#789ea5] hover:text-[#4a6b72] font-semibold underline"
+                                    className="text-[10px] text-[#789ea5] hover:text-[#4a6b72] font-semibold underline shrink-0"
                                   >
                                     ดูประวัติ ({taskHistory.length})
                                   </button>
@@ -3551,17 +3547,24 @@ export default function KanbanBoard() {
                               </div>
                             );
                           })()}
-                          <div className="pt-2 border-t border-[#f9e1d3] flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-                            <span
-                              className={`text-[11px] shrink-0 ${
-                                dueState === "overdue" &&
-                                task.status !== "delivered"
-                                  ? "text-[#ca5151] font-bold"
-                                  : "text-[#77585e]/80 font-medium"
-                              }`}
-                            >
-                              ส่ง: {formatShortDate(task.delivery_date)}
-                            </span>
+
+                          {/* Footer: Due & Delivery Dates + Full-Width Status Dropdown */}
+                          <div className="pt-2 border-t border-[#f9e1d3] space-y-1.5 min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#77585e]/80 font-medium">
+                                เสร็จ: {formatShortDate(task.due_date)}
+                              </span>
+                              <span
+                                className={
+                                  dueState === "overdue" &&
+                                  task.status !== "delivered"
+                                    ? "text-[#ca5151] font-bold"
+                                    : "text-[#4a3539] font-semibold"
+                                }
+                              >
+                                ส่ง: {formatShortDate(task.delivery_date)}
+                              </span>
+                            </div>
 
                             {isOwner ? (
                               <select
@@ -3572,7 +3575,7 @@ export default function KanbanBoard() {
                                     e.target.value as TaskStatus
                                   )
                                 }
-                                className="card-status-select bg-[#f9e1d3]/50 border border-[#cc8867]/40 text-[#77585e] font-semibold rounded-lg py-1 text-[11px] min-w-0 max-w-full focus:outline-none focus:border-[#ca5151]"
+                                className="w-full card-status-select bg-[#f9e1d3]/55 border border-[#cc8867]/45 text-[#77585e] font-semibold rounded-xl py-1.5 text-xs focus:outline-none focus:border-[#ca5151]"
                               >
                                 {COLUMNS.map((c) => (
                                   <option
@@ -3585,7 +3588,7 @@ export default function KanbanBoard() {
                                 ))}
                               </select>
                             ) : (
-                              <span className="text-[11px] font-semibold text-[#77585e]/80 px-2 py-0.5 rounded-lg bg-[#f9e1d3]/40">
+                              <span className="block text-center text-[11px] font-semibold text-[#77585e]/80 px-2 py-1 rounded-xl bg-[#f9e1d3]/40">
                                 {COLUMNS.find((c) => c.id === task.status)
                                   ?.title || task.status}
                               </span>
