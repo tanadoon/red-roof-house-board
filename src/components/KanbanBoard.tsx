@@ -2883,7 +2883,7 @@ export default function KanbanBoard() {
                                   ? "คลิกเพื่อขยายกลุ่มนี้"
                                   : "คลิกเพื่อย่อกลุ่มนี้"
                               }
-                              className={`w-full flex items-center justify-between gap-2 text-base font-bold px-3.5 py-2 rounded-xl border shadow-sm cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
+                              className={`w-full flex items-center justify-between gap-2 text-base xl:text-xs font-bold px-3.5 py-2 xl:px-2.5 xl:py-1 rounded-xl xl:rounded-lg border shadow-sm cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
                             >
                               <span className="flex items-center gap-1.5 min-w-0 truncate">
                                 <span>
@@ -2896,7 +2896,7 @@ export default function KanbanBoard() {
                                   ({group.items.length})
                                 </span>
                               </span>
-                              <span className="text-base leading-none shrink-0 font-bold">
+                              <span className="text-base xl:text-xs leading-none shrink-0 font-bold">
                                 {isCollapsed ? "▸" : "▾"}
                               </span>
                             </button>
