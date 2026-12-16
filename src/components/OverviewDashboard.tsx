@@ -90,7 +90,10 @@ function getEffectiveOrderDate(task: Task): string {
   return (task.created_at || "").slice(0, 10) || "2026-01-01";
 }
 
-function getEffectiveOrderMonth(task: Task): string {
+function getEffectiveBoardMonth(task: Task): string {
+  if (task.month && /^\d{4}-\d{2}$/.test(task.month)) {
+    return task.month;
+  }
   return getEffectiveOrderDate(task).slice(0, 7);
 }
 
@@ -285,7 +288,7 @@ export default function OverviewDashboard({
   const availableYears = useMemo(() => {
     const set = new Set<number>([2025, 2026, 2027, selectedYear]);
     allTasks.forEach((t) => {
-      const y = Number(getEffectiveOrderDate(t).slice(0, 4));
+      const y = Number(getEffectiveBoardMonth(t).slice(0, 4));
       if (y >= 2020 && y <= 2100) set.add(y);
     });
     combinedExpenses.forEach((e) => {
@@ -305,12 +308,12 @@ export default function OverviewDashboard({
     );
 
     const yearlyTasks = allTasks
-      .filter((t) => getEffectiveOrderDate(t).startsWith(yearPrefix))
+      .filter((t) => getEffectiveBoardMonth(t).startsWith(yearPrefix))
       .sort((a, b) =>
         getEffectiveOrderDate(b).localeCompare(getEffectiveOrderDate(a))
       );
     const monthlyTasks = allTasks
-      .filter((t) => getEffectiveOrderMonth(t) === selectedMonth)
+      .filter((t) => getEffectiveBoardMonth(t) === selectedMonth)
       .sort((a, b) =>
         getEffectiveOrderDate(b).localeCompare(getEffectiveOrderDate(a))
       );
@@ -416,7 +419,7 @@ export default function OverviewDashboard({
     const monthlyTrend = THAI_SHORT_MONTHS.map((label, idx) => {
       const mStr = `${selectedYear}-${String(idx + 1).padStart(2, "0")}`;
       const mTasks = yearlyTasks.filter(
-        (t) => getEffectiveOrderMonth(t) === mStr
+        (t) => getEffectiveBoardMonth(t) === mStr
       );
       const mExps = combinedExpenses.filter(
         (e) => (e.month || (e.expense_date || "").slice(0, 7)) === mStr

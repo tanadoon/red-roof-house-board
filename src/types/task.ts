@@ -45,10 +45,12 @@ export interface Task {
   id: string;
   title: string;
   customer_name: string;
-  customer_phone: string; // เบอร์โทรศัพท์ลูกค้า (บังคับใส่)
+  customer_phone: string; // เบอร์โทรศัพท์ลูกค้า (ไม่บังคับใส่)
   customer_email: string; // อีเมลลูกค้า (legacy / optional)
   order_channel?: string; // ช่องทางสั่งงาน (Line, Tiktok, IG, อื่นๆ / ระบุเอง)
   shipping_address: string; // ที่อยู่จัดส่งของลูกค้า
+  phone_requested?: boolean;
+  address_requested?: boolean;
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -75,6 +77,8 @@ export interface CreateTaskInput {
   customer_email: string;
   order_channel?: string;
   shipping_address: string;
+  phone_requested?: boolean;
+  address_requested?: boolean;
   description: string;
   status: TaskStatus;
   priority: TaskPriority;

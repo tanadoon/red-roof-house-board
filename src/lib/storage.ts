@@ -119,7 +119,9 @@ export function subscribeToRealtimeChanges(onUpdate: () => void): () => void {
     if (
       e.key === LOCAL_TASKS_KEY ||
       e.key === LOCAL_QUOTAS_KEY ||
-      e.key === LOCAL_HOPS_KEY
+      e.key === LOCAL_HOPS_KEY ||
+      e.key === LOCAL_EXPENSES_KEY ||
+      e.key === LOCAL_STATUS_HISTORY_KEY
     ) {
       onUpdate();
     }
@@ -163,6 +165,20 @@ export function subscribeToRealtimeChanges(onUpdate: () => void): () => void {
     .on(
       "postgres_changes",
       { event: "*", schema: "public", table: "shipping_hops" },
+      () => {
+        onUpdate();
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "expenses" },
+      () => {
+        onUpdate();
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "task_status_history" },
       () => {
         onUpdate();
       }
@@ -511,6 +527,8 @@ export async function fetchTasksByMonth(
           customer_phone: "",
           customer_email: "",
           shipping_address: "",
+          phone_requested: false,
+          address_requested: false,
           description: row.description || "",
           status: row.status || "todo",
           priority: row.priority || "medium",
@@ -579,7 +597,9 @@ export async function fetchPastDeliveredTasks(
       .order("month", { ascending: false })
       .order("position", { ascending: true });
     if (!error && data) {
-      return data as Task[];
+      return Array.from(
+        new Map((data as Task[]).map((t) => [t.id, t])).values()
+      );
     }
   }
   return loadLocalTasks()
@@ -602,9 +622,15 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
           customer_email: input.customer_email || "",
           order_channel: (input.order_channel || "Line").trim() || "Line",
           shipping_address: input.shipping_address,
+          phone_requested:
+            Boolean(input.phone_requested) ||
+            Boolean((input.customer_phone || "").trim()),
+          address_requested:
+            Boolean(input.address_requested) ||
+            Boolean((input.shipping_address || "").trim()),
           description: input.description,
           status: input.status,
-          priority: input.priority,
+          priority: input.priority || "medium",
           work_size: input.work_size,
           agreed_price: input.agreed_price,
           payment_status: input.payment_status,
@@ -640,9 +666,15 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
     customer_email: input.customer_email || "",
     order_channel: (input.order_channel || "Line").trim() || "Line",
     shipping_address: input.shipping_address,
+    phone_requested:
+      Boolean(input.phone_requested) ||
+      Boolean((input.customer_phone || "").trim()),
+    address_requested:
+      Boolean(input.address_requested) ||
+      Boolean((input.shipping_address || "").trim()),
     description: input.description,
     status: input.status,
-    priority: input.priority,
+    priority: input.priority || "medium",
     work_size: input.work_size || DEFAULT_WORK_SIZES[2],
     agreed_price: Number(input.agreed_price) || 0,
     payment_status: input.payment_status || "unpaid_deposit",
@@ -960,7 +992,9 @@ export async function fetchAllTasks(role: UserRole = "owner"): Promise<Task[]> {
       .order("month", { ascending: false })
       .order("position", { ascending: true });
     if (!error && data) {
-      return data as Task[];
+      return Array.from(
+        new Map((data as Task[]).map((t) => [t.id, t])).values()
+      );
     }
   }
   return loadLocalTasks();

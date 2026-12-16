@@ -8,6 +8,8 @@ create table if not exists public.tasks (
   customer_email text not null default '',
   order_channel text not null default 'Line',
   shipping_address text not null default '',
+  phone_requested boolean not null default false,
+  address_requested boolean not null default false,
   description text default '',
   status text not null check (status in ('todo', 'draft', 'waiting_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
   priority text not null check (priority in ('low', 'medium', 'high')) default 'medium',

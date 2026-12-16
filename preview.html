@@ -234,24 +234,6 @@
       },
     ];
 
-    const PRIORITY_STYLES = {
-      high: {
-        label: "High",
-        badge: "bg-[#ca5151]/15 text-[#ca5151] border-[#ca5151]/35 font-semibold",
-        dot: "bg-[#ca5151]",
-      },
-      medium: {
-        label: "Medium",
-        badge: "bg-[#f3e8ff] text-[#6b46c1] border-[#d8b4fe]",
-        dot: "bg-[#9f7aea]",
-      },
-      low: {
-        label: "Low",
-        badge: "bg-[#789ea5]/20 text-[#4a6b72] border-[#789ea5]/40",
-        dot: "bg-[#789ea5]",
-      },
-    };
-
     const SIZE_BADGE_STYLES = {
       "A2": "bg-[#ca5151] text-white border-[#b03e3e]",
       "A3": "bg-[#789ea5] text-white border-[#60848b]",
@@ -782,6 +764,13 @@
       return (task.created_at || "").slice(0, 10) || "2026-01-01";
     }
 
+    function getEffectiveBoardMonth(task) {
+      if (task.month && /^\d{4}-\d{2}$/.test(task.month)) {
+        return task.month;
+      }
+      return getEffectiveOrderDate(task).slice(0, 7);
+    }
+
     function getTopValue(values) {
       const counts = new Map();
       values.forEach((raw) => {
@@ -948,7 +937,7 @@
       const availableYears = useMemo(() => {
         const set = new Set([2025, 2026, 2027, selectedYear]);
         allTasks.forEach((t) => {
-          const y = Number(getEffectiveOrderDate(t).slice(0, 4));
+          const y = Number(getEffectiveBoardMonth(t).slice(0, 4));
           if (y >= 2020 && y <= 2100) set.add(y);
         });
         combinedExpenses.forEach((e) => {
@@ -967,12 +956,12 @@
         );
 
         const yearlyTasks = allTasks
-          .filter((t) => getEffectiveOrderDate(t).startsWith(yearPrefix))
+          .filter((t) => getEffectiveBoardMonth(t).startsWith(yearPrefix))
           .sort((a, b) =>
             getEffectiveOrderDate(b).localeCompare(getEffectiveOrderDate(a))
           );
         const monthlyTasks = allTasks
-          .filter((t) => getEffectiveOrderDate(t).slice(0, 7) === selectedMonth)
+          .filter((t) => getEffectiveBoardMonth(t) === selectedMonth)
           .sort((a, b) =>
             getEffectiveOrderDate(b).localeCompare(getEffectiveOrderDate(a))
           );
@@ -1056,7 +1045,7 @@
 
         const monthlyTrend = THAI_SHORT_MONTHS.map((label, idx) => {
           const mStr = `${selectedYear}-${String(idx + 1).padStart(2, "0")}`;
-          const mTasks = yearlyTasks.filter((t) => getEffectiveOrderDate(t).slice(0, 7) === mStr);
+          const mTasks = yearlyTasks.filter((t) => getEffectiveBoardMonth(t) === mStr);
           const mExps = combinedExpenses.filter((e) => (e.month || (e.expense_date || "").slice(0, 7)) === mStr);
           const revenue = mTasks.reduce((s, t) => s + (Number(t.agreed_price) || 0), 0);
           const expenses = mExps.reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -2860,7 +2849,6 @@
 
       // Filters
       const [searchQuery, setSearchQuery] = useState("");
-      const [priorityFilter, setPriorityFilter] = useState("all");
       const [sizeFilter, setSizeFilter] = useState("all");
       const [paymentFilter, setPaymentFilter] = useState("all");
       const [onlyNearDue, setOnlyNearDue] = useState(false);
@@ -2887,9 +2875,12 @@
       const [formOrderChannel, setFormOrderChannel] = useState("Line");
       const [formOrderChannelOther, setFormOrderChannelOther] = useState("");
       const [formShippingAddress, setFormShippingAddress] = useState("");
+      const [formPhoneRequested, setFormPhoneRequested] = useState(false);
+      const [formAddressRequested, setFormAddressRequested] = useState(false);
+      const phoneInputRef = useRef(null);
+      const addressInputRef = useRef(null);
       const [formDesc, setFormDesc] = useState("");
       const [formStatus, setFormStatus] = useState("todo");
-      const [formPriority, setFormPriority] = useState("medium");
       const [formWorkSize, setFormWorkSize] = useState("A4");
       const [formAgreedPrice, setFormAgreedPrice] = useState("");
       const [formPaymentStatus, setFormPaymentStatus] = useState("unpaid_deposit");
@@ -2971,6 +2962,28 @@
         );
       };
 
+      const syncAllTasksUpsert = (task) => {
+        setAllTasks((prev) => {
+          const exists = prev.some((t) => t.id === task.id);
+          const next = exists
+            ? prev.map((t) => (t.id === task.id ? task : t))
+            : [task, ...prev];
+          return dedupeTasksById(next);
+        });
+      };
+
+      const syncAllTasksPatch = (taskId, patch) => {
+        setAllTasks((prev) =>
+          dedupeTasksById(
+            prev.map((t) => (t.id === taskId ? { ...t, ...patch } : t))
+          )
+        );
+      };
+
+      const syncAllTasksRemove = (taskId) => {
+        setAllTasks((prev) => prev.filter((t) => t.id !== taskId));
+      };
+
       const loadAllTasksForOverview = async (roleOverride = authRole) => {
         if (roleOverride !== "owner") {
           setAllTasks([]);
@@ -2985,11 +2998,11 @@
             .order("month", { ascending: false })
             .order("position", { ascending: true });
           if (!error && data) {
-            setAllTasks(data);
+            setAllTasks(dedupeTasksById(data));
             return;
           }
         }
-        setAllTasks(loadLocalTasks());
+        setAllTasks(dedupeTasksById(loadLocalTasks()));
       };
 
       const loadAllExpensesForOverview = async (roleOverride = authRole) => {
@@ -3047,10 +3060,26 @@
         await loadAllExpensesForOverview(authRole);
       };
 
+      const refreshOverviewData = async (roleOverride = authRole) => {
+        if (roleOverride !== "owner") {
+          setAllTasks([]);
+          setAllExpenses([]);
+          return;
+        }
+        await Promise.all([
+          loadAllTasksForOverview(roleOverride).catch(() => {}),
+          loadAllExpensesForOverview(roleOverride).catch(() => {}),
+          loadShippingHopsFromCloud(roleOverride).catch(() => {}),
+          loadStatusHistoryFromCloud().catch(() => {}),
+        ]);
+      };
+
       const loadBoard = async (monthToLoad = selectedMonth, roleOverride = authRole) => {
-        loadPastDeliveredTasks(monthToLoad, roleOverride);
-        loadAllTasksForOverview(roleOverride);
-        loadAllExpensesForOverview(roleOverride);
+        const bgPromises = [
+          loadPastDeliveredTasks(monthToLoad, roleOverride).catch(() => {}),
+          loadAllTasksForOverview(roleOverride).catch(() => {}),
+          loadAllExpensesForOverview(roleOverride).catch(() => {}),
+        ];
         const client = getSupabaseClient();
         if (client) {
           if (roleOverride !== "owner") {
@@ -3060,9 +3089,10 @@
               .order("position", { ascending: true });
             if (!error && data) {
               setTasks(dedupeTasksById(data));
-              return;
+            } else {
+              setTasks([]);
             }
-            setTasks([]);
+            await Promise.all(bgPromises);
             return;
           }
           const { data, error } = await client
@@ -3072,10 +3102,12 @@
             .order("position", { ascending: true });
           if (!error && data) {
             setTasks(dedupeTasksById(data));
+            await Promise.all(bgPromises);
             return;
           }
         }
         setTasks(dedupeTasksById(filterTasksWithCarryOver(loadLocalTasks(), monthToLoad)));
+        await Promise.all(bgPromises);
       };
 
       const loadStatusHistoryFromCloud = async () => {
@@ -3371,6 +3403,13 @@
             )
             .on(
               "postgres_changes",
+              { event: "*", schema: "public", table: "expenses" },
+              () => {
+                loadAllExpensesForOverview(authRole);
+              }
+            )
+            .on(
+              "postgres_changes",
               { event: "*", schema: "public", table: "task_status_history" },
               () => {
                 loadStatusHistoryFromCloud();
@@ -3383,6 +3422,7 @@
           if (e.key === LOCAL_TASKS_KEY) loadBoard(effectiveMonth, authRole);
           if (e.key === LOCAL_QUOTAS_KEY) setQuotas(loadQuotas());
           if (e.key === LOCAL_HOPS_KEY && authRole === "owner") setAllShippingHops(loadLocalShippingHops());
+          if (e.key === LOCAL_EXPENSES_KEY && authRole === "owner") setAllExpenses(loadLocalExpenses());
           if (e.key === LOCAL_STATUS_HISTORY_KEY) setAllStatusHistory(loadLocalStatusHistory());
         };
         const handleVisibility = () => {
@@ -3407,6 +3447,11 @@
           document.removeEventListener("visibilitychange", handleVisibility);
         };
       }, [authUser, authRole, selectedMonth]);
+
+      useEffect(() => {
+        if (!authUser || authRole !== "owner" || viewMode !== "dashboard") return;
+        refreshOverviewData(authRole);
+      }, [viewMode, authUser, authRole]);
 
       const handleQuotaChange = async (size, newLimit) => {
         if (!isOwner) return;
@@ -3439,7 +3484,6 @@
             const matchDesc = (task.description || "").toLowerCase().includes(q);
             if (!matchTitle && !matchCustomer && !matchPhone && !matchChannel && !matchAddress && !matchDesc) return false;
           }
-          if (priorityFilter !== "all" && task.priority !== priorityFilter) return false;
           if (sizeFilter !== "all" && (task.work_size || "A4") !== sizeFilter) return false;
           if (paymentFilter !== "all") {
             const workUnpaid = getRemainingBalance(task) > 0;
@@ -3459,7 +3503,7 @@
           }
           return true;
         });
-      }, [tasks, allShippingHops, allStatusHistory, searchQuery, priorityFilter, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue]);
+      }, [tasks, allShippingHops, allStatusHistory, searchQuery, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue]);
 
       const stats = useMemo(() => {
         const total = tasks.length;
@@ -3708,9 +3752,10 @@
         setFormOrderChannel("Line");
         setFormOrderChannelOther("");
         setFormShippingAddress("");
+        setFormPhoneRequested(false);
+        setFormAddressRequested(false);
         setFormDesc("");
         setFormStatus(defaultStatus);
-        setFormPriority("medium");
         setFormWorkSize("A4");
         setFormAgreedPrice("");
         setFormPaymentStatus("unpaid_deposit");
@@ -3726,7 +3771,7 @@
         setIsTaskModalOpen(true);
       };
 
-      const openEditModal = (task) => {
+      const openEditModal = (task, focusField) => {
         if (!isOwner) return;
         savingTaskRef.current = false;
         setSavingTask(false);
@@ -3749,9 +3794,18 @@
           setFormOrderChannelOther(rawChannel);
         }
         setFormShippingAddress(task.shipping_address || "");
+        setFormPhoneRequested(
+          focusField === "phone" ||
+            Boolean(task.phone_requested) ||
+            rawDigits.length > 0
+        );
+        setFormAddressRequested(
+          focusField === "address" ||
+            Boolean(task.address_requested) ||
+            Boolean((task.shipping_address || "").trim())
+        );
         setFormDesc(task.description || "");
         setFormStatus(task.status || "todo");
-        setFormPriority(task.priority || "medium");
         setFormWorkSize(task.work_size || "A4");
         setFormAgreedPrice(String(task.agreed_price ?? ""));
         setFormPaymentStatus(task.payment_status || "unpaid_deposit");
@@ -3778,6 +3832,56 @@
             : existingHops
         );
         setIsTaskModalOpen(true);
+        if (focusField === "phone") {
+          setTimeout(() => phoneInputRef.current && phoneInputRef.current.focus(), 80);
+        } else if (focusField === "address") {
+          setTimeout(() => addressInputRef.current && addressInputRef.current.focus(), 80);
+        }
+      };
+
+      const handleRequestContactTag = async (task, kind) => {
+        if (!isOwner) return;
+        const hasPhone = Boolean((task.customer_phone || "").trim());
+        const hasAddress = Boolean((task.shipping_address || "").trim());
+        const client = getSupabaseClient();
+        if (kind === "phone") {
+          if (hasPhone || task.phone_requested) {
+            openEditModal(task, "phone");
+            return;
+          }
+          const patched = { ...task, phone_requested: true };
+          setTasks((prev) =>
+            dedupeTasksById(prev.map((t) => (t.id === task.id ? patched : t)))
+          );
+          syncAllTasksPatch(task.id, { phone_requested: true });
+          const allLocal = loadLocalTasks().map((t) =>
+            t.id === task.id ? { ...t, phone_requested: true } : t
+          );
+          saveLocalTasks(allLocal);
+          openEditModal(patched, "phone");
+          if (client) {
+            client.from("tasks").update({ phone_requested: true }).eq("id", task.id).then(() => {});
+          }
+          return;
+        }
+
+        if (hasAddress || task.address_requested) {
+          openEditModal(task, "address");
+          return;
+        }
+        const patched = { ...task, address_requested: true };
+        setTasks((prev) =>
+          dedupeTasksById(prev.map((t) => (t.id === task.id ? patched : t)))
+        );
+        syncAllTasksPatch(task.id, { address_requested: true });
+        const allLocal = loadLocalTasks().map((t) =>
+          t.id === task.id ? { ...t, address_requested: true } : t
+        );
+        saveLocalTasks(allLocal);
+        openEditModal(patched, "address");
+        if (client) {
+          client.from("tasks").update({ address_requested: true }).eq("id", task.id).then(() => {});
+        }
       };
 
       const saveHopsForTask = async (taskId, hopsDraft) => {
@@ -3845,6 +3949,8 @@
         setSavingTask(true);
         try {
           let savedTaskId = editingTask ? editingTask.id : null;
+          const phoneReqFlag = formPhoneRequested || phoneDigits.length > 0;
+          const addrReqFlag = formAddressRequested || formShippingAddress.trim().length > 0;
 
           if (editingTask) {
             const updates = {
@@ -3853,9 +3959,10 @@
               customer_phone: phoneDigits,
               order_channel: resolvedChannel,
               shipping_address: formShippingAddress.trim(),
+              phone_requested: phoneReqFlag,
+              address_requested: addrReqFlag,
               description: formDesc.trim(),
               status: formStatus,
-              priority: formPriority,
               work_size: formWorkSize,
               agreed_price: agreedPriceNum,
               payment_status: formPaymentStatus,
@@ -3869,11 +3976,19 @@
               delivery_date: formDeliveryDate || null,
               updated_at: new Date().toISOString(),
             };
+            let savedRow = { ...editingTask, ...updates };
             if (client) {
-              const { error: updErr } = await client.from("tasks").update(updates).eq("id", editingTask.id);
+              const { data: updData, error: updErr } = await client
+                .from("tasks")
+                .update(updates)
+                .eq("id", editingTask.id)
+                .select()
+                .single();
               if (updErr) throw new Error(updErr.message);
+              if (updData) savedRow = updData;
             }
-            const all = loadLocalTasks().map((t) => (t.id === editingTask.id ? { ...t, ...updates } : t));
+            syncAllTasksUpsert(savedRow);
+            const all = loadLocalTasks().map((t) => (t.id === editingTask.id ? savedRow : t));
             saveLocalTasks(dedupeTasksById(all));
             const isNowAllPaid =
               getRemainingBalance({
@@ -3904,9 +4019,11 @@
               customer_email: "",
               order_channel: resolvedChannel,
               shipping_address: formShippingAddress.trim(),
+              phone_requested: phoneReqFlag,
+              address_requested: addrReqFlag,
               description: formDesc.trim(),
               status: formStatus,
-              priority: formPriority,
+              priority: "medium",
               work_size: formWorkSize,
               agreed_price: agreedPriceNum,
               payment_status: formPaymentStatus,
@@ -3922,15 +4039,18 @@
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString(),
             };
+            let createdRow = newTask;
             if (client) {
               const { id, ...payload } = newTask;
               const { data, error: insErr } = await client.from("tasks").insert([payload]).select().single();
               if (insErr) throw new Error(insErr.message);
               savedTaskId = data ? data.id : newTask.id;
+              if (data) createdRow = data;
             } else {
               savedTaskId = newTask.id;
             }
-            const all = [...loadLocalTasks(), { ...newTask, id: savedTaskId }];
+            syncAllTasksUpsert(createdRow);
+            const all = [...loadLocalTasks(), createdRow];
             saveLocalTasks(dedupeTasksById(all));
             if (savedTaskId) {
               const isNewAllPaid =
@@ -4028,6 +4148,8 @@
           await client.from("tasks").delete().eq("id", id);
         }
         saveLocalTasks(loadLocalTasks().filter((t) => t.id !== id));
+        setTasks((prev) => prev.filter((t) => t.id !== id));
+        syncAllTasksRemove(id);
         setIsTaskModalOpen(false);
         await loadBoard(selectedMonth);
       };
@@ -4055,13 +4177,15 @@
         };
 
         movingTaskIdsRef.current.add(taskId);
+        const statusPatch = { status: newStatus, month: updatedMonth, ...extraPayment };
         setTasks((prev) =>
           dedupeTasksById(
             prev.map((t) =>
-              t.id === taskId ? { ...t, status: newStatus, month: updatedMonth, ...extraPayment } : t
+              t.id === taskId ? { ...t, ...statusPatch } : t
             )
           )
         );
+        syncAllTasksPatch(taskId, statusPatch);
         try {
           const client = getSupabaseClient();
           if (client) {
@@ -4146,6 +4270,7 @@
         setTasks((prev) =>
           dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
         );
+        syncAllTasksUpsert(movedTask);
 
         const allLocal = loadLocalTasks().map((t) =>
           t.id === taskId ? { ...t, status: targetStatus, month: updatedMonth } : t
@@ -4179,11 +4304,13 @@
 
       const handleMarkFullyPaid = async (task) => {
         const price = Number(task.agreed_price) || 0;
+        const payPatch = { payment_status: "fully_paid", deposit_amount: price };
         setTasks((prev) =>
           prev.map((t) =>
-            t.id === task.id ? { ...t, payment_status: "fully_paid", deposit_amount: price } : t
+            t.id === task.id ? { ...t, ...payPatch } : t
           )
         );
+        syncAllTasksPatch(task.id, payPatch);
         const client = getSupabaseClient();
         if (client) {
           await client.from("tasks").update({ payment_status: "fully_paid", deposit_amount: price }).eq("id", task.id);
@@ -4206,6 +4333,7 @@
             t.id === task.id ? { ...t, shipping_paid: paid } : t
           )
         );
+        syncAllTasksPatch(task.id, { shipping_paid: paid });
         const client = getSupabaseClient();
         if (client) {
           await client.from("tasks").update({ shipping_paid: paid }).eq("id", task.id);
@@ -4233,6 +4361,7 @@
         setTasks((prev) =>
           prev.map((t) => (t.id === task.id ? { ...t, ...updates } : t))
         );
+        syncAllTasksPatch(task.id, updates);
         const client = getSupabaseClient();
         if (client) {
           await client.from("tasks").update(updates).eq("id", task.id);
@@ -4936,17 +5065,6 @@
                   ))}
                 </select>
 
-                <select
-                  value={priorityFilter}
-                  onChange={(e) => setPriorityFilter(e.target.value)}
-                  className="bg-[#f3e8ff] border border-[#d8b4fe] rounded-xl px-3 py-1.5 text-xs font-bold text-[#77585e]"
-                >
-                  <option value="all">Priority: ทั้งหมด</option>
-                  <option value="high">High (ด่วน)</option>
-                  <option value="medium">Medium (กลาง)</option>
-                  <option value="low">Low (ทั่วไป)</option>
-                </select>
-
                 {isOwner && (
                   <select
                     value={paymentFilter}
@@ -4959,11 +5077,10 @@
                   </select>
                 )}
 
-                {(searchQuery || priorityFilter !== "all" || sizeFilter !== "all" || paymentFilter !== "all" || onlyNearDue || onlyOverdue) && (
+                {(searchQuery || sizeFilter !== "all" || paymentFilter !== "all" || onlyNearDue || onlyOverdue) && (
                   <button
                     onClick={() => {
                       setSearchQuery("");
-                      setPriorityFilter("all");
                       setSizeFilter("all");
                       setPaymentFilter("all");
                       setOnlyNearDue(false);
@@ -5162,7 +5279,6 @@
                             : getDueStatus(checkDate, task.status);
                           const nearDueState =
                             isNearDue(task) && dueState !== "overdue";
-                          const pStyle = PRIORITY_STYLES[task.priority] || PRIORITY_STYLES.medium;
                           const workSize = task.work_size || "A4";
                           const agreedPrice = Number(task.agreed_price) || 0;
                           const paymentStatus = task.payment_status || "unpaid_deposit";
@@ -5258,10 +5374,70 @@
                                   <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${SIZE_BADGE_STYLES[workSize] || SIZE_BADGE_STYLES.A4}`}>
                                     {workSize}
                                   </span>
-                                  <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md border ${pStyle.badge}`}>
-                                    <span className={`w-1.5 h-1.5 rounded-full ${pStyle.dot}`} />
-                                    {pStyle.label}
-                                  </span>
+                                  {isOwner && (() => {
+                                    const hasPhone = Boolean((task.customer_phone || "").trim());
+                                    const hasAddress = Boolean((task.shipping_address || "").trim());
+                                    const phoneReq = Boolean(task.phone_requested);
+                                    const addrReq = Boolean(task.address_requested);
+                                    return (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleRequestContactTag(task, "phone");
+                                          }}
+                                          title={
+                                            hasPhone
+                                              ? "กรอกเบอร์โทรแล้ว (กดเพื่อแก้ไข)"
+                                              : phoneReq
+                                              ? "ขอเบอร์แล้ว — กดเพื่อกรอกเบอร์โทร"
+                                              : "กดเพื่อติ๊กขอเบอร์และกรอกเบอร์โทร"
+                                          }
+                                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
+                                            hasPhone
+                                              ? "bg-[#e6f4ea] text-[#2c6b45] border-[#8cd9ad]"
+                                              : phoneReq
+                                              ? "bg-[#e0f2fe] text-[#075985] border-[#7dd3fc] hover:bg-[#bae6fd]"
+                                              : "bg-[#fef3c7] text-[#92400e] border-[#fcd34d] hover:bg-[#fde68a]"
+                                          }`}
+                                        >
+                                          {hasPhone
+                                            ? "ขอเบอร์แล้ว"
+                                            : phoneReq
+                                            ? "ขอเบอร์แล้ว (รอกรอก)"
+                                            : "ยังไม่ขอเบอร์"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleRequestContactTag(task, "address");
+                                          }}
+                                          title={
+                                            hasAddress
+                                              ? "กรอกที่อยู่แล้ว (กดเพื่อแก้ไข)"
+                                              : addrReq
+                                              ? "ขอที่อยู่แล้ว — กดเพื่อกรอกที่อยู่"
+                                              : "กดเพื่อติ๊กขอที่อยู่และกรอกที่อยู่"
+                                          }
+                                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
+                                            hasAddress
+                                              ? "bg-[#e6f4ea] text-[#2c6b45] border-[#8cd9ad]"
+                                              : addrReq
+                                              ? "bg-[#e0f2fe] text-[#075985] border-[#7dd3fc] hover:bg-[#bae6fd]"
+                                              : "bg-[#fef3c7] text-[#92400e] border-[#fcd34d] hover:bg-[#fde68a]"
+                                          }`}
+                                        >
+                                          {hasAddress
+                                            ? "ขอที่อยู่แล้ว"
+                                            : addrReq
+                                            ? "ขอที่อยู่แล้ว (รอกรอก)"
+                                            : "ยังไม่ขอที่อยู่"}
+                                        </button>
+                                      </>
+                                    );
+                                  })()}
                                   {isCarriedOver && (
                                     <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#f3e8ff] text-[#5b3b8c] border border-[#d8b4fe]">
                                       ยกมาจาก {task.month}
@@ -5811,8 +5987,25 @@
                   )}
 
                   <div>
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <label className="text-xs font-bold text-[#77585e]">เบอร์โทร</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <label className="text-xs font-bold text-[#77585e]">เบอร์โทร</label>
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075985] bg-[#e0f2fe]/70 border border-[#7dd3fc] px-2 py-0.5 rounded-lg cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={formPhoneRequested}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setFormPhoneRequested(checked);
+                              if (checked) {
+                                setTimeout(() => phoneInputRef.current && phoneInputRef.current.focus(), 40);
+                              }
+                            }}
+                            className="accent-[#0284c7] w-3.5 h-3.5 rounded"
+                          />
+                          <span>ขอเบอร์แล้ว</span>
+                        </label>
+                      </div>
                       <div className="inline-flex rounded-lg bg-[#f9e1d3]/60 p-0.5 text-[10px] font-bold">
                         <button
                           type="button"
@@ -5846,6 +6039,7 @@
                       </div>
                     </div>
                     <input
+                      ref={phoneInputRef}
                       type="tel"
                       inputMode="numeric"
                       maxLength={formPhoneType === "th" ? 10 : undefined}
@@ -5853,11 +6047,17 @@
                       onChange={(e) => {
                         const digits = e.target.value.replace(/\D/g, "");
                         setFormCustomerPhone(formPhoneType === "th" ? digits.slice(0, 10) : digits);
+                        if (digits.length > 0) setFormPhoneRequested(true);
                         setFormPhoneError("");
                       }}
                       placeholder={formPhoneType === "th" ? "0812345678 (ตัวเลข 10 หลัก ไม่บังคับ)" : "ตัวเลขเท่านั้น เช่น 97512102 (ไม่บังคับ)"}
                       className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
                     />
+                    {formPhoneRequested && formCustomerPhone.length === 0 && !formPhoneError && (
+                      <p className="text-[10px] font-semibold text-[#075985] mt-1">
+                        ขอเบอร์แล้ว — กรอกเบอร์โทรลูกค้าด้านบนเมื่อได้รับ
+                      </p>
+                    )}
                     {(formPhoneError || formCustomerPhone.length > 0) && (
                       <div className="flex items-center justify-between mt-0.5">
                         {formPhoneError ? (
@@ -5876,19 +6076,46 @@
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#77585e] mb-1">
-                      ที่อยู่จัดส่งของลูกค้า
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <label className="text-xs font-bold text-[#77585e]">
+                        ที่อยู่จัดส่งของลูกค้า
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075985] bg-[#e0f2fe]/70 border border-[#7dd3fc] px-2 py-0.5 rounded-lg cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={formAddressRequested}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setFormAddressRequested(checked);
+                            if (checked) {
+                              setTimeout(() => addressInputRef.current && addressInputRef.current.focus(), 40);
+                            }
+                          }}
+                          className="accent-[#0284c7] w-3.5 h-3.5 rounded"
+                        />
+                        <span>ขอที่อยู่แล้ว</span>
+                      </label>
+                    </div>
                     <textarea
+                      ref={addressInputRef}
                       rows="2"
                       value={formShippingAddress}
-                      onChange={(e) => setFormShippingAddress(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormShippingAddress(val);
+                        if (val.trim().length > 0) setFormAddressRequested(true);
+                      }}
                       placeholder="กรอกบ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด และรหัสไปรษณีย์..."
                       className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
                     />
+                    {formAddressRequested && !formShippingAddress.trim() && (
+                      <p className="text-[10px] font-semibold text-[#075985] mt-1">
+                        ขอที่อยู่แล้ว — กรอกที่อยู่จัดส่งลูกค้าด้านบนเมื่อได้รับ
+                      </p>
+                    )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                     <div>
                       <label className="block text-xs font-bold text-[#77585e] mb-1">ขนาดงาน</label>
                       <select
@@ -5920,19 +6147,6 @@
                         {COLUMNS.map((c) => (
                           <option key={c.id} value={c.id}>{c.title}</option>
                         ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-[#77585e] mb-1">ความสำคัญ</label>
-                      <select
-                        value={formPriority}
-                        onChange={(e) => setFormPriority(e.target.value)}
-                        className="w-full bg-[#f3e8ff]/60 border border-[#d8b4fe] rounded-xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-[#4a3539]"
-                      >
-                        <option value="high">High (ด่วน)</option>
-                        <option value="medium">Medium (กลาง)</option>
-                        <option value="low">Low (ทั่วไป)</option>
                       </select>
                     </div>
                   </div>
