@@ -2812,9 +2812,9 @@ export default function KanbanBoard() {
                                   ? "คลิกเพื่อขยายกลุ่มนี้"
                                   : "คลิกเพื่อย่อกลุ่มนี้"
                               }
-                              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
+                              className={`inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-full border shrink-0 cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
                             >
-                              <span className="text-[10px] leading-none">
+                              <span className="text-xs leading-none">
                                 {isCollapsed ? "▸" : "▾"}
                               </span>
                               <span>
