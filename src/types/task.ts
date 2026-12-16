@@ -8,8 +8,6 @@ export type TaskStatus =
   | "ready_to_ship"
   | "delivered";
 
-export type TaskPriority = "low" | "medium" | "high";
-
 export type WorkSize =
   | "A2"
   | "A3"
@@ -53,7 +51,6 @@ export interface Task {
   address_requested?: boolean;
   description: string;
   status: TaskStatus;
-  priority: TaskPriority;
   work_size: WorkSize;
   agreed_price: number;
   payment_status: PaymentStatus;
@@ -81,7 +78,6 @@ export interface CreateTaskInput {
   address_requested?: boolean;
   description: string;
   status: TaskStatus;
-  priority: TaskPriority;
   work_size: WorkSize;
   agreed_price: number;
   payment_status: PaymentStatus;

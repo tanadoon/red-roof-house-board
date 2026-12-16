@@ -1449,7 +1449,6 @@ export default function KanbanBoard() {
           address_requested: addrReqFlag,
           description: formDesc.trim(),
           status: formStatus,
-          priority: "medium",
           work_size: formWorkSize,
           agreed_price: agreedPriceNum,
           payment_status: formPaymentStatus,
