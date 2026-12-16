@@ -217,6 +217,17 @@ function shiftMonth(ym: string, delta: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function subtractDaysFromDateStr(dateStr: string, days: number): string {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return "";
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - days);
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
 function sumCustomerShippingCost(
   hops: ShippingHop[],
   taskId: string
@@ -1222,8 +1233,9 @@ export default function KanbanBoard() {
     setFormOrderDate(getTodayStr());
     setFormFrameType("");
     setFormImageType("");
-    setFormDueDate(`${selectedMonth}-20`);
-    setFormDeliveryDate(`${selectedMonth}-25`);
+    const defaultDelivery = `${selectedMonth}-25`;
+    setFormDeliveryDate(defaultDelivery);
+    setFormDueDate(subtractDaysFromDateStr(defaultDelivery, 5));
     setFormHops([]);
     setIsTaskModalOpen(true);
   };
@@ -1264,8 +1276,12 @@ export default function KanbanBoard() {
     setFormOrderDate(task.order_date || "");
     setFormFrameType(task.frame_type || "");
     setFormImageType(task.image_type || "");
-    setFormDueDate(task.due_date || "");
-    setFormDeliveryDate(task.delivery_date || "");
+    const deliveryVal = task.delivery_date || "";
+    setFormDeliveryDate(deliveryVal);
+    setFormDueDate(
+      task.due_date ||
+        (deliveryVal ? subtractDaysFromDateStr(deliveryVal, 5) : "")
+    );
     const existingHops = allShippingHops
       .filter((h) => h.task_id === task.id)
       .sort((a, b) => (a.hop_order || 0) - (b.hop_order || 0))
@@ -3996,7 +4012,17 @@ export default function KanbanBoard() {
                   <input
                     type="date"
                     value={formDeliveryDate}
-                    onChange={(e) => setFormDeliveryDate(e.target.value)}
+                    onChange={(e) => {
+                      const nextDelivery = e.target.value;
+                      setFormDeliveryDate(nextDelivery);
+                      if (nextDelivery) {
+                        const autoDue = subtractDaysFromDateStr(
+                          nextDelivery,
+                          5
+                        );
+                        if (autoDue) setFormDueDate(autoDue);
+                      }
+                    }}
                     className="block w-full min-w-0 max-w-full bg-[#789ea5]/15 border border-[#789ea5] rounded-xl px-3 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
