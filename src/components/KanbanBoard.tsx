@@ -3705,9 +3705,9 @@ export default function KanbanBoard() {
 
       {/* Create / Edit Task Modal */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-x-hidden">
-          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-[#f9e1d3]">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] px-0 pb-0 sm:p-4 overflow-hidden">
+          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full shadow-2xl max-h-full sm:max-h-[90dvh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-5 pt-4 pb-3 sm:px-6 sm:pt-5 border-b border-[#f9e1d3] shrink-0 bg-white">
               <h2 className="text-base font-bold text-[#77585e]">
                 {editingTask ? "แก้ไขรายละเอียดงาน" : "เพิ่มคิวงานใหม่"}
               </h2>
@@ -3719,7 +3719,10 @@ export default function KanbanBoard() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveTask} className="space-y-3.5 mt-4">
+            <form
+              onSubmit={handleSaveTask}
+              className="space-y-3.5 px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"
+            >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
