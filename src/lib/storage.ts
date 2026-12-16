@@ -543,7 +543,10 @@ export async function fetchTasksByMonth(
       .order("created_at", { ascending: true });
 
     if (!error && data) {
-      return { tasks: data as Task[], mode: "supabase" };
+      const deduped = Array.from(
+        new Map((data as Task[]).map((t) => [t.id, t])).values()
+      );
+      return { tasks: deduped, mode: "supabase" };
     }
     return {
       tasks: filterTasksWithCarryOver(loadLocalTasks(), month),
@@ -597,6 +600,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
           customer_name: input.customer_name,
           customer_phone: input.customer_phone,
           customer_email: input.customer_email || "",
+          order_channel: (input.order_channel || "Line").trim() || "Line",
           shipping_address: input.shipping_address,
           description: input.description,
           status: input.status,
@@ -634,6 +638,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
     customer_name: input.customer_name,
     customer_phone: input.customer_phone,
     customer_email: input.customer_email || "",
+    order_channel: (input.order_channel || "Line").trim() || "Line",
     shipping_address: input.shipping_address,
     description: input.description,
     status: input.status,

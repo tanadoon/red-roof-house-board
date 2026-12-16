@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   ChevronLeft,
@@ -21,6 +21,7 @@ import {
   Expense,
   FRAME_TYPE_OPTIONS,
   IMAGE_TYPE_OPTIONS,
+  ORDER_CHANNEL_OPTIONS,
   PaymentStatus,
   QuotaMap,
   SHIPPING_CARRIERS,
@@ -236,6 +237,62 @@ function sumCustomerShippingCost(
   return hops
     .filter((h) => h.task_id === taskId)
     .reduce((s, h) => s + (Number(h.customer_cost) || 0), 0);
+}
+
+function formatCustomerTitle(
+  customerName?: string | null,
+  fallbackTitle?: string | null
+): string {
+  const name = (customerName || "").trim();
+  if (name) {
+    return /^คุณ(\s|$)/.test(name) ? name : `คุณ ${name}`;
+  }
+  const fallback = (fallbackTitle || "").trim();
+  return fallback || "-";
+}
+
+function dedupeTasksById(list: Task[]): Task[] {
+  const map = new Map<string, Task>();
+  list.forEach((t) => {
+    if (t && t.id) {
+      map.set(t.id, t);
+    }
+  });
+  return Array.from(map.values());
+}
+
+function getOrderChannelBadge(channel?: string | null): {
+  icon: string;
+  label: string;
+  className: string;
+} {
+  const val = (channel || "Line").trim() || "Line";
+  if (val === "Line") {
+    return {
+      icon: "💬",
+      label: "Line",
+      className: "text-[#2c6b45] bg-[#d9f7e6] border-[#8cd9ad]",
+    };
+  }
+  if (val === "Tiktok") {
+    return {
+      icon: "🎵",
+      label: "Tiktok",
+      className: "text-[#2d2638] bg-[#f1effa] border-[#c4b5fd]",
+    };
+  }
+  if (val === "IG") {
+    return {
+      icon: "📸",
+      label: "IG",
+      className: "text-[#8a2d5c] bg-[#fce7f3] border-[#f9a8d4]",
+    };
+  }
+  return {
+    icon: "📌",
+    label: val,
+    className: "text-[#77585e] bg-[#fdf7f2] border-[#cc8867]/45",
+  };
 }
 
 function getDueStatus(
@@ -491,12 +548,15 @@ export default function KanbanBoard() {
   // Task Modal state
   const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [formTitle, setFormTitle] = useState<string>("");
+  const [savingTask, setSavingTask] = useState<boolean>(false);
+  const savingTaskRef = useRef<boolean>(false);
+  const movingTaskIdsRef = useRef<Set<string>>(new Set());
   const [formCustomerName, setFormCustomerName] = useState<string>("");
   const [formCustomerPhone, setFormCustomerPhone] = useState<string>("");
   const [formPhoneType, setFormPhoneType] = useState<"th" | "intl">("th");
   const [formPhoneError, setFormPhoneError] = useState<string>("");
-  const [formCustomerEmail, setFormCustomerEmail] = useState<string>("");
+  const [formOrderChannel, setFormOrderChannel] = useState<string>("Line");
+  const [formOrderChannelOther, setFormOrderChannelOther] = useState<string>("");
   const [formShippingAddress, setFormShippingAddress] = useState<string>("");
   const [formDesc, setFormDesc] = useState<string>("");
   const [formStatus, setFormStatus] = useState<TaskStatus>("todo");
@@ -532,7 +592,7 @@ export default function KanbanBoard() {
       .catch(() => {});
     try {
       const result = await fetchTasksByMonth(monthToLoad, roleOverride);
-      setTasks(result.tasks);
+      setTasks(dedupeTasksById(result.tasks));
       if (result.error) {
         setBannerError(result.error);
       }
@@ -650,33 +710,38 @@ export default function KanbanBoard() {
     fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
     loadBoard(effectiveMonth, authRole);
 
+    let realtimeTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeToRealtimeChanges(() => {
-      fetchTasksByMonth(effectiveMonth, authRole)
-        .then((res) => {
-          setTasks(res.tasks);
-        })
-        .catch(() => {});
-      fetchPastDeliveredTasks(effectiveMonth, authRole)
-        .then(setPastDeliveredTasks)
-        .catch(() => {});
-      fetchAllTasks(authRole)
-        .then(setAllTasks)
-        .catch(() => {});
-      fetchAllExpenses(authRole)
-        .then(setAllExpenses)
-        .catch(() => {});
-      fetchQuotas()
-        .then(setQuotas)
-        .catch(() => {});
-      fetchAllShippingHops(authRole)
-        .then(setAllShippingHops)
-        .catch(() => {});
-      fetchAllStatusHistory()
-        .then(setAllStatusHistory)
-        .catch(() => {});
+      if (realtimeTimer) clearTimeout(realtimeTimer);
+      realtimeTimer = setTimeout(() => {
+        fetchTasksByMonth(effectiveMonth, authRole)
+          .then((res) => {
+            setTasks(dedupeTasksById(res.tasks));
+          })
+          .catch(() => {});
+        fetchPastDeliveredTasks(effectiveMonth, authRole)
+          .then(setPastDeliveredTasks)
+          .catch(() => {});
+        fetchAllTasks(authRole)
+          .then(setAllTasks)
+          .catch(() => {});
+        fetchAllExpenses(authRole)
+          .then(setAllExpenses)
+          .catch(() => {});
+        fetchQuotas()
+          .then(setQuotas)
+          .catch(() => {});
+        fetchAllShippingHops(authRole)
+          .then(setAllShippingHops)
+          .catch(() => {});
+        fetchAllStatusHistory()
+          .then(setAllStatusHistory)
+          .catch(() => {});
+      }, 250);
     });
 
     return () => {
+      if (realtimeTimer) clearTimeout(realtimeTimer);
       unsubscribe();
     };
   }, [authUser, authRole, selectedMonth]);
@@ -701,7 +766,7 @@ export default function KanbanBoard() {
         const matchPhone = (task.customer_phone || "")
           .toLowerCase()
           .includes(q);
-        const matchEmail = (task.customer_email || "")
+        const matchChannel = (task.order_channel || "")
           .toLowerCase()
           .includes(q);
         const matchAddress = (task.shipping_address || "")
@@ -712,7 +777,7 @@ export default function KanbanBoard() {
           !matchTitle &&
           !matchCustomer &&
           !matchPhone &&
-          !matchEmail &&
+          !matchChannel &&
           !matchAddress &&
           !matchDesc
         )
@@ -1116,13 +1181,15 @@ export default function KanbanBoard() {
   // Open Modal for New Task
   const openCreateModal = (defaultStatus: TaskStatus = "todo") => {
     if (!isOwner) return;
+    savingTaskRef.current = false;
+    setSavingTask(false);
     setEditingTask(null);
-    setFormTitle("");
     setFormCustomerName("");
     setFormCustomerPhone("");
     setFormPhoneType("th");
     setFormPhoneError("");
-    setFormCustomerEmail("");
+    setFormOrderChannel("Line");
+    setFormOrderChannelOther("");
     setFormShippingAddress("");
     setFormDesc("");
     setFormStatus(defaultStatus);
@@ -1145,8 +1212,9 @@ export default function KanbanBoard() {
   // Open Modal for Editing Task
   const openEditModal = (task: Task) => {
     if (!isOwner) return;
+    savingTaskRef.current = false;
+    setSavingTask(false);
     setEditingTask(task);
-    setFormTitle(task.title);
     setFormCustomerName(task.customer_name || "");
     const rawDigits = (task.customer_phone || "").replace(/\D/g, "");
     const detectedType =
@@ -1154,7 +1222,17 @@ export default function KanbanBoard() {
     setFormPhoneType(detectedType);
     setFormCustomerPhone(rawDigits);
     setFormPhoneError("");
-    setFormCustomerEmail(task.customer_email || "");
+    const rawChannel = (task.order_channel || "Line").trim() || "Line";
+    if (rawChannel === "Line" || rawChannel === "Tiktok" || rawChannel === "IG") {
+      setFormOrderChannel(rawChannel);
+      setFormOrderChannelOther("");
+    } else if (rawChannel === "อื่นๆ") {
+      setFormOrderChannel("อื่นๆ");
+      setFormOrderChannelOther("");
+    } else {
+      setFormOrderChannel("อื่นๆ");
+      setFormOrderChannelOther(rawChannel);
+    }
     setFormShippingAddress(task.shipping_address || "");
     setFormDesc(task.description || "");
     setFormStatus(task.status || "todo");
@@ -1209,9 +1287,10 @@ export default function KanbanBoard() {
 
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingTaskRef.current) return;
     const phoneDigits = formCustomerPhone.replace(/\D/g, "");
     const allowEmptyPhone = Boolean(editingTask && !(editingTask.customer_phone || "").trim());
-    if (!formTitle.trim() || (!phoneDigits && !allowEmptyPhone)) {
+    if (!formCustomerName.trim() || (!phoneDigits && !allowEmptyPhone)) {
       if (!phoneDigits && !allowEmptyPhone) {
         setFormPhoneError("กรุณากรอกเบอร์โทรศัพท์ลูกค้า");
       }
@@ -1229,6 +1308,12 @@ export default function KanbanBoard() {
     }
     setFormPhoneError("");
 
+    const computedTitle = formatCustomerTitle(formCustomerName);
+    const resolvedChannel =
+      formOrderChannel === "อื่นๆ"
+        ? formOrderChannelOther.trim() || "อื่นๆ"
+        : formOrderChannel;
+
     const agreedPriceNum = Math.max(0, Number(formAgreedPrice) || 0);
     const depositNum =
       formPaymentStatus === "unpaid_deposit"
@@ -1237,14 +1322,16 @@ export default function KanbanBoard() {
         ? agreedPriceNum
         : Math.min(agreedPriceNum, Math.max(0, Number(formDepositAmount) || 0));
 
+    savingTaskRef.current = true;
+    setSavingTask(true);
     try {
       let savedTaskId = editingTask ? editingTask.id : "";
       if (editingTask) {
         await updateTask(editingTask.id, {
-          title: formTitle.trim(),
+          title: computedTitle,
           customer_name: formCustomerName.trim(),
           customer_phone: phoneDigits,
-          customer_email: formCustomerEmail.trim(),
+          order_channel: resolvedChannel,
           shipping_address: formShippingAddress.trim(),
           description: formDesc.trim(),
           status: formStatus,
@@ -1283,10 +1370,11 @@ export default function KanbanBoard() {
         }
       } else {
         const payload: CreateTaskInput = {
-          title: formTitle.trim(),
+          title: computedTitle,
           customer_name: formCustomerName.trim(),
           customer_phone: phoneDigits,
-          customer_email: formCustomerEmail.trim(),
+          customer_email: "",
+          order_channel: resolvedChannel,
           shipping_address: formShippingAddress.trim(),
           description: formDesc.trim(),
           status: formStatus,
@@ -1329,6 +1417,9 @@ export default function KanbanBoard() {
       fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
     } catch (err: unknown) {
       alert(err instanceof Error ? err.message : "ไม่สามารถบันทึกงานได้");
+    } finally {
+      savingTaskRef.current = false;
+      setSavingTask(false);
     }
   };
 
@@ -1408,6 +1499,7 @@ export default function KanbanBoard() {
     alsoMarkPaid = false,
     alsoMarkShippingPaid = false
   ) => {
+    if (movingTaskIdsRef.current.has(taskId)) return;
     const target = tasks.find((t) => t.id === taskId);
     if (!target) return;
 
@@ -1426,11 +1518,14 @@ export default function KanbanBoard() {
       ...(alsoMarkShippingPaid ? { shipping_paid: true } : {}),
     };
 
+    movingTaskIdsRef.current.add(taskId);
     setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId
-          ? { ...t, status: newStatus, month: updatedMonth, ...extraPayment }
-          : t
+      dedupeTasksById(
+        prev.map((t) =>
+          t.id === taskId
+            ? { ...t, status: newStatus, month: updatedMonth, ...extraPayment }
+            : t
+        )
       )
     );
 
@@ -1458,6 +1553,8 @@ export default function KanbanBoard() {
     } catch (err: unknown) {
       await loadBoard(selectedMonth);
       alert(err instanceof Error ? err.message : "อัปเดตสถานะไม่สำเร็จ");
+    } finally {
+      movingTaskIdsRef.current.delete(taskId);
     }
   };
 
@@ -1573,14 +1670,14 @@ export default function KanbanBoard() {
   const handleDropOnBoard = async (
     taskId: string,
     targetStatus: TaskStatus,
-    targetTaskId: string | null = null,
-    placement: "before" | "after" = "after"
+    _targetTaskId: string | null = null,
+    _placement: "before" | "after" = "after"
   ) => {
-    if (!isOwner) return;
+    if (!isOwner || movingTaskIdsRef.current.has(taskId)) return;
     const draggedTask = tasks.find((t) => t.id === taskId);
-    if (!draggedTask) return;
+    if (!draggedTask || draggedTask.status === targetStatus) return;
 
-    if (draggedTask.status !== targetStatus && targetStatus === "delivered") {
+    if (targetStatus === "delivered") {
       const hasUnpaidWork = getRemainingBalance(draggedTask) > 0;
       const custShipCost = getTaskCustomerShippingCost(draggedTask.id);
       const hasUnpaidShipping = custShipCost > 0 && !draggedTask.shipping_paid;
@@ -1590,25 +1687,8 @@ export default function KanbanBoard() {
       }
     }
 
-    if (targetTaskId === taskId) return;
-
-    const isSameLane = draggedTask.status === targetStatus;
-    const destTasks = tasks
-      .filter((t) => t.status === targetStatus && t.id !== taskId)
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-
-    let insertIdx = destTasks.length;
-    if (targetTaskId) {
-      const targetIdx = destTasks.findIndex((t) => t.id === targetTaskId);
-      if (targetIdx !== -1) {
-        insertIdx = placement === "before" ? targetIdx : targetIdx + 1;
-      }
-    }
-
     const updatedMonth =
-      !isSameLane &&
-      targetStatus === "delivered" &&
-      draggedTask.month < selectedMonth
+      targetStatus === "delivered" && draggedTask.month < selectedMonth
         ? selectedMonth
         : draggedTask.month;
 
@@ -1617,57 +1697,32 @@ export default function KanbanBoard() {
       status: targetStatus,
       month: updatedMonth,
     };
-    const nextDestTasks = [...destTasks];
-    nextDestTasks.splice(insertIdx, 0, movedTask);
 
-    const positionMap = new Map<string, number>();
-    nextDestTasks.forEach((t, idx) => positionMap.set(t.id, idx));
-
+    movingTaskIdsRef.current.add(taskId);
     setTasks((prev) =>
-      prev
-        .map((t) => {
-          if (t.id === taskId) {
-            return { ...movedTask, position: positionMap.get(t.id) ?? 0 };
-          }
-          if (positionMap.has(t.id)) {
-            return { ...t, position: positionMap.get(t.id) ?? 0 };
-          }
-          return t;
-        })
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
     );
 
     try {
-      const updates: Promise<unknown>[] = [];
-      nextDestTasks.forEach((t, idx) => {
-        if (t.id === taskId) {
-          updates.push(
-            updateTask(t.id, {
-              status: targetStatus,
-              month: updatedMonth,
-              position: idx,
-            })
-          );
-        } else if ((t.position ?? 0) !== idx) {
-          updates.push(updateTask(t.id, { position: idx }));
-        }
+      await updateTask(taskId, {
+        status: targetStatus,
+        month: updatedMonth,
       });
-      await Promise.all(updates);
 
-      if (!isSameLane) {
-        const afterWorkPaid = getRemainingBalance(draggedTask) === 0;
-        const custShip = getTaskCustomerShippingCost(taskId);
-        const afterShipPaid =
-          custShip === 0 || Boolean(draggedTask.shipping_paid);
-        await recordTaskStatusTransition(
-          taskId,
-          targetStatus,
-          targetStatus === "delivered" && afterWorkPaid && afterShipPaid
-        );
-        fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
-      }
+      const afterWorkPaid = getRemainingBalance(draggedTask) === 0;
+      const custShip = getTaskCustomerShippingCost(taskId);
+      const afterShipPaid =
+        custShip === 0 || Boolean(draggedTask.shipping_paid);
+      await recordTaskStatusTransition(
+        taskId,
+        targetStatus,
+        targetStatus === "delivered" && afterWorkPaid && afterShipPaid
+      );
+      fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
     } catch {
       await loadBoard(selectedMonth);
+    } finally {
+      movingTaskIdsRef.current.delete(taskId);
     }
   };
 
@@ -2534,7 +2589,7 @@ export default function KanbanBoard() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาชื่องาน, ชื่อลูกค้า, เบอร์โทร หรือที่อยู่..."
+                placeholder="ค้นหาชื่อลูกค้า, ช่องทางสั่งงาน, เบอร์โทร หรือที่อยู่..."
                 className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl pl-9 pr-3 py-1.5 text-xs sm:text-sm text-[#77585e] placeholder:text-[#77585e]/50 focus:outline-none focus:border-[#ca5151] focus:bg-white"
               />
             </div>
@@ -3056,7 +3111,7 @@ export default function KanbanBoard() {
                             )}
                           </div>
 
-                          {/* Row 2: Title, Customer Name, Phone & Shipping Address */}
+                          {/* Row 2: Customer Title, Order Channel, Phone & Shipping Address */}
                           <div className="space-y-1">
                             <h3
                               onClick={() => {
@@ -3072,15 +3127,26 @@ export default function KanbanBoard() {
                                   : "text-[#4a3539]"
                               }`}
                             >
-                              {task.title}
+                              {formatCustomerTitle(task.customer_name, task.title)}
                             </h3>
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {task.customer_name && (
-                                <span className="text-xs font-semibold text-[#4a6b72] bg-[#789ea5]/15 border border-[#789ea5]/30 px-2 py-0.5 rounded-md truncate max-w-full">
-                                  {task.customer_name}
-                                </span>
-                              )}
+                              {isOwner &&
+                                (() => {
+                                  const chBadge = getOrderChannelBadge(
+                                    task.order_channel
+                                  );
+                                  return (
+                                    <span
+                                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border truncate max-w-full ${chBadge.className}`}
+                                    >
+                                      <span>{chBadge.icon}</span>
+                                      <span className="truncate">
+                                        {chBadge.label}
+                                      </span>
+                                    </span>
+                                  );
+                                })()}
                               {isOwner && task.customer_phone && (
                                 <a
                                   href={`tel:${task.customer_phone}`}
@@ -3088,15 +3154,6 @@ export default function KanbanBoard() {
                                   className="text-xs font-bold text-[#77585e] bg-[#f9e1d3]/80 border border-[#cc8867]/40 px-2 py-0.5 rounded-md hover:bg-[#ffd590]/60 transition"
                                 >
                                   โทร: {task.customer_phone}
-                                </a>
-                              )}
-                              {isOwner && task.customer_email && (
-                                <a
-                                  href={`mailto:${task.customer_email}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="text-[11px] font-medium text-[#5b3b8c] bg-[#f3e8ff] border border-[#d8b4fe] px-2 py-0.5 rounded-md hover:bg-[#e9d5ff] transition truncate max-w-full"
-                                >
-                                  {task.customer_email}
                                 </a>
                               )}
                             </div>
@@ -3665,31 +3722,17 @@ export default function KanbanBoard() {
             </div>
 
             <form onSubmit={handleSaveTask} className="space-y-3.5 mt-4">
-              <div>
-                <label className="block text-xs font-bold text-[#77585e] mb-1">
-                  ชื่องาน (Title) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="เช่น กรอบรูปป๊อปอัพแต่งงาน"
-                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
-                    ชื่อลูกค้า (Customer Name) *
+                    ชื่อลูกค้า * (การ์ดจะขึ้นต้นว่า &quot;คุณ ...&quot;)
                   </label>
                   <input
                     type="text"
                     required
                     value={formCustomerName}
                     onChange={(e) => setFormCustomerName(e.target.value)}
-                    placeholder="เช่น คุณพลอย (Line / IG)"
+                    placeholder="เช่น พลอย"
                     className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
                   />
                 </div>
@@ -3779,17 +3822,32 @@ export default function KanbanBoard() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#77585e] mb-1">
-                  อีเมลลูกค้า (Email)
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-[#77585e]">
+                  สั่งงานจากช่องทางไหน
                 </label>
-                <input
-                  type="email"
-                  value={formCustomerEmail}
-                  onChange={(e) => setFormCustomerEmail(e.target.value)}
-                  placeholder="เช่น customer@email.com (ถ้ามี)"
-                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={formOrderChannel}
+                    onChange={(e) => setFormOrderChannel(e.target.value)}
+                    className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm font-semibold text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
+                  >
+                    {ORDER_CHANNEL_OPTIONS.map((ch) => (
+                      <option key={ch} value={ch}>
+                        {ch}
+                      </option>
+                    ))}
+                  </select>
+                  {formOrderChannel === "อื่นๆ" && (
+                    <input
+                      type="text"
+                      value={formOrderChannelOther}
+                      onChange={(e) => setFormOrderChannelOther(e.target.value)}
+                      placeholder="ระบุช่องทาง เช่น Facebook, Shopee, หน้าร้าน..."
+                      className="w-full bg-[#fdf7f2] border border-[#cc8867]/60 rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
+                    />
+                  )}
+                </div>
               </div>
 
               <div>
@@ -4562,9 +4620,10 @@ export default function KanbanBoard() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#ca5151] hover:bg-[#b03e3e] text-white shadow-md shadow-[#ca5151]/25"
+                    disabled={savingTask}
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-[#ca5151] hover:bg-[#b03e3e] text-white shadow-md shadow-[#ca5151]/25 disabled:opacity-50"
                   >
-                    บันทึกงาน
+                    {savingTask ? "กำลังบันทึก..." : "บันทึกงาน"}
                   </button>
                 </div>
               </div>

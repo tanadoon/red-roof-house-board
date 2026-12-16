@@ -46,7 +46,8 @@ export interface Task {
   title: string;
   customer_name: string;
   customer_phone: string; // เบอร์โทรศัพท์ลูกค้า (บังคับใส่)
-  customer_email: string; // อีเมลลูกค้า (ไม่บังคับ)
+  customer_email: string; // อีเมลลูกค้า (legacy / optional)
+  order_channel?: string; // ช่องทางสั่งงาน (Line, Tiktok, IG, อื่นๆ / ระบุเอง)
   shipping_address: string; // ที่อยู่จัดส่งของลูกค้า
   description: string;
   status: TaskStatus;
@@ -72,6 +73,7 @@ export interface CreateTaskInput {
   customer_name: string;
   customer_phone: string;
   customer_email: string;
+  order_channel?: string;
   shipping_address: string;
   description: string;
   status: TaskStatus;
@@ -110,6 +112,13 @@ export const IMAGE_TYPE_OPTIONS = [
   "คู่",
   "เพิ่มคน",
   "ไม่มีคน",
+  "อื่นๆ",
+] as const;
+
+export const ORDER_CHANNEL_OPTIONS = [
+  "Line",
+  "Tiktok",
+  "IG",
   "อื่นๆ",
 ] as const;
 

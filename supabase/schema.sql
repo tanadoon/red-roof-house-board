@@ -6,6 +6,7 @@ create table if not exists public.tasks (
   customer_name text not null default '',
   customer_phone text not null default '',
   customer_email text not null default '',
+  order_channel text not null default 'Line',
   shipping_address text not null default '',
   description text default '',
   status text not null check (status in ('todo', 'draft', 'waiting_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
