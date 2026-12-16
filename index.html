@@ -2804,6 +2804,13 @@
 
       // Mobile / iPad stage tab ("all" or specific stage)
       const [mobileStageTab, setMobileStageTab] = useState("all");
+      const [collapsedDateGroups, setCollapsedDateGroups] = useState({});
+      const toggleDateGroup = (groupKey) => {
+        setCollapsedDateGroups((prev) => ({
+          ...prev,
+          [groupKey]: !prev[groupKey],
+        }));
+      };
 
       // Filters
       const [searchQuery, setSearchQuery] = useState("");
@@ -5055,16 +5062,26 @@
                               ? "bg-[#6b9078]/15 text-[#4c6b57] border-[#6b9078]/35"
                               : "bg-[#f9e1d3]/70 text-[#77585e] border-[#cc8867]/30";
 
+                          const groupKey = `${col.id}::${group.dateKey}`;
+                          const isCollapsed = Boolean(collapsedDateGroups[groupKey]);
+
                           return (
                             <div key={group.dateKey} className="space-y-2.5">
                               <div className="flex items-center gap-1.5 pt-0.5">
-                                <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${groupBadgeStyle}`}>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleDateGroup(groupKey)}
+                                  title={isCollapsed ? "คลิกเพื่อขยายกลุ่มนี้" : "คลิกเพื่อย่อกลุ่มนี้"}
+                                  className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
+                                >
+                                  <span className="text-[10px] leading-none">{isCollapsed ? "▸" : "▾"}</span>
                                   <span>📅 {isNone ? "ไม่ระบุวันส่ง" : formatShortDate(group.dateKey)}</span>
                                   <span className="opacity-75">({group.items.length})</span>
-                                </span>
+                                </button>
                                 <div className="flex-1 h-px bg-[#f9e1d3]" />
                               </div>
-                              {group.items.map((task) => {
+                              {!isCollapsed &&
+                                group.items.map((task) => {
                           const checkDate = task.delivery_date || task.due_date;
                           const dueState = isTaskOverdue(task, allStatusHistory)
                             ? "overdue"
