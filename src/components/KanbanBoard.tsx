@@ -1777,7 +1777,7 @@ export default function KanbanBoard() {
   }
 
   return (
-    <div className="min-h-screen text-[#4a3539] flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip text-[#4a3539] flex flex-col">
       {/* Top Navigation Header (No Cloud DB Settings Button) */}
       <header className="sticky top-0 z-30 border-b-2 border-[#f9e1d3] bg-white/95 backdrop-blur-md shadow-sm">
         <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center xl:justify-between gap-2.5">
@@ -1789,7 +1789,7 @@ export default function KanbanBoard() {
                 alt="Redroof House Logo"
                 className="h-10 sm:h-12 w-auto rounded-xl object-contain bg-white border border-[#f9e1d3] px-1.5 py-0.5 shadow-sm shrink-0"
               />
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#77585e] whitespace-nowrap">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#77585e] truncate">
                 redroofhouse studio
               </h1>
             </div>
@@ -1977,7 +1977,7 @@ export default function KanbanBoard() {
       ) : (
       <>
       {/* Dashboards Section */}
-      <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+      <section className="max-w-[1850px] mx-auto w-full min-w-0 px-3 sm:px-6 py-4 space-y-4">
         {isOwner && pastDeliveredUnpaid.items.length > 0 && (
           <div className="bg-gradient-to-r from-[#ca5151]/12 via-[#ffd590]/35 to-[#ca5151]/10 border-2 border-[#ca5151]/45 rounded-2xl p-3.5 sm:p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2469,8 +2469,8 @@ export default function KanbanBoard() {
 
         {/* Search & Filter Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white/90 border border-[#f9e1d3] rounded-2xl p-3 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-            <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-[160px] w-full sm:w-auto max-w-sm">
               <Search className="w-4 h-4 text-[#77585e]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -2645,7 +2645,7 @@ export default function KanbanBoard() {
       </section>
 
       {/* Main Kanban Columns (7 Workflow Stages) */}
-      <main className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 pb-12 flex-1">
+      <main className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 pb-12 flex-1">
         <div
           className={
             mobileStageTab === "all"

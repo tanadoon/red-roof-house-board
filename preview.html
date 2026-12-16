@@ -15,6 +15,9 @@
   <style>
     html {
       font-size: 17px;
+      max-width: 100%;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
     }
     @media (min-width: 768px) and (max-width: 1279px) {
       html {
@@ -30,6 +33,14 @@
       font-family: 'IBM Plex Sans Thai', sans-serif;
       background: linear-gradient(135deg, #fdf7f2 0%, #f9e1d3 45%, #f4effa 100%);
       color: #4a3539;
+      max-width: 100%;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
+    }
+    #root {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: clip;
     }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -51,7 +62,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen text-[#4a3539]">
+<body class="min-h-screen w-full max-w-full overflow-x-clip text-[#4a3539]">
   <div id="root"></div>
 
   <script type="text/babel">
@@ -1135,7 +1146,7 @@
           : "60%";
 
       return (
-        <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+        <section className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 py-4 space-y-4">
           <div className="bg-gradient-to-r from-[#77585e] via-[#8c676e] to-[#ca5151] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs uppercase tracking-wider text-white/80 font-semibold">
@@ -1309,7 +1320,7 @@
             </div>
           </div>
 
-          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm min-w-0 max-w-full">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
@@ -1356,7 +1367,7 @@
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-            <div className="xl:col-span-8 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div className="xl:col-span-8 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm min-w-0 max-w-full">
               <div className="flex items-center gap-2 mb-3">
                 <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
                 <h3 className="text-base sm:text-lg font-bold text-[#77585e]">🏆 BEST SELLER</h3>
@@ -1431,7 +1442,7 @@
 
             </div>
 
-            <div className="xl:col-span-4 flex flex-col gap-4">
+            <div className="xl:col-span-4 flex flex-col gap-4 min-w-0 max-w-full">
               <div className="bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
@@ -1746,7 +1757,7 @@
             </div>
           </div>
 
-          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm min-w-0 max-w-full">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
@@ -1792,7 +1803,7 @@
             )}
           </div>
 
-          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm space-y-3 min-w-0 max-w-full">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
@@ -4236,7 +4247,7 @@
       }
 
       return (
-        <div className="min-h-screen flex flex-col">
+        <div className="min-h-screen w-full max-w-full overflow-x-clip flex flex-col">
           {/* Header (Warm White + Brand Palette #ca5151 / #77585e / #f9e1d3) */}
           <header className="sticky top-0 z-30 border-b-2 border-[#f9e1d3] bg-white/95 backdrop-blur-md shadow-sm">
             <div className="max-w-[1850px] mx-auto px-3 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:flex-wrap xl:items-center xl:justify-between gap-2.5">
@@ -4248,7 +4259,7 @@
                     alt="Redroof House Logo"
                     className="h-10 sm:h-12 w-auto rounded-xl object-contain bg-white border border-[#f9e1d3] px-1.5 py-0.5 shadow-sm shrink-0"
                   />
-                  <h1 className="text-base sm:text-lg font-bold text-[#77585e] whitespace-nowrap">
+                  <h1 className="text-base sm:text-lg font-bold text-[#77585e] truncate">
                     redroofhouse studio
                   </h1>
                 </div>
@@ -4404,7 +4415,7 @@
           ) : (
           <>
           {/* Dashboards & Filter Section */}
-          <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+          <section className="max-w-[1850px] mx-auto w-full min-w-0 px-3 sm:px-6 py-4 space-y-4">
             {isOwner && pastDeliveredUnpaid.items.length > 0 && (
               <div className="bg-gradient-to-r from-[#ca5151]/12 via-[#ffd590]/35 to-[#ca5151]/10 border-2 border-[#ca5151]/45 rounded-2xl p-3.5 sm:p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -4778,13 +4789,13 @@
 
             {/* Filter Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white/90 border border-[#f9e1d3] rounded-2xl p-3 shadow-sm">
-              <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isOwner ? "ค้นหาชื่องาน, ชื่อลูกค้า, เบอร์โทร หรือที่อยู่..." : "ค้นหาชื่องาน หรือชื่อลูกค้า..."}
-                  className="bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-1.5 text-xs sm:text-sm text-[#77585e] placeholder:text-[#77585e]/50 flex-1 min-w-[200px] max-w-sm focus:outline-none focus:border-[#ca5151] focus:bg-white"
+                  className="bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-1.5 text-xs sm:text-sm text-[#77585e] placeholder:text-[#77585e]/50 flex-1 min-w-[160px] w-full sm:w-auto max-w-sm focus:outline-none focus:border-[#ca5151] focus:bg-white"
                 />
 
                 <select
@@ -4883,7 +4894,7 @@
           </section>
 
           {/* Kanban Board Columns (7 Stages) */}
-          <main className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 pb-12 flex-1">
+          <main className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 pb-12 flex-1">
             <div
               className={
                 mobileStageTab === "all"

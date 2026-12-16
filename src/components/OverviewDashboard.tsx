@@ -685,7 +685,7 @@ export default function OverviewDashboard({
       : "60%";
 
   return (
-    <section className="max-w-[1850px] mx-auto w-full px-3 sm:px-6 py-4 space-y-4">
+    <section className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 py-4 space-y-4">
       {/* Top Banner + Monthly/Yearly Switcher + Year/Month Selectors */}
       <div className="bg-gradient-to-r from-[#77585e] via-[#8c676e] to-[#ca5151] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -938,7 +938,7 @@ export default function OverviewDashboard({
       </div>
 
       {/* Row 1.5: 12-Month Sales vs Expenses Bar Chart */}
-      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm min-w-0 max-w-full">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
@@ -1027,7 +1027,7 @@ export default function OverviewDashboard({
 
       {/* Row 2: Best Seller + Overdue Jobs */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-8 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="xl:col-span-8 bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 sm:p-5 shadow-sm min-w-0 max-w-full">
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-5 rounded-full bg-[#cc8867]" />
             <h3 className="text-base sm:text-lg font-bold text-[#77585e]">
@@ -1170,7 +1170,7 @@ export default function OverviewDashboard({
         </div>
 
         {/* Right Column: Overdue Jobs + Unpaid / Partially Paid Jobs */}
-        <div className="xl:col-span-4 flex flex-col gap-4">
+        <div className="xl:col-span-4 flex flex-col gap-4 min-w-0 max-w-full">
           {/* Overdue Jobs */}
           <div className="bg-white/95 border border-[#ca5151]/35 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -1710,7 +1710,7 @@ export default function OverviewDashboard({
       </div>
 
       {/* Row 4: Scoped Orders Table */}
-      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm">
+      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm min-w-0 max-w-full">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#789ea5]" />
@@ -1786,7 +1786,7 @@ export default function OverviewDashboard({
       </div>
 
       {/* Row 5: Scoped Expenses Table & Add Expense Form */}
-      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm space-y-3">
+      <div className="bg-white/95 border border-[#cc8867]/30 rounded-2xl p-4 shadow-sm space-y-3 min-w-0 max-w-full">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="w-2 h-5 rounded-full bg-[#ca5151]" />
