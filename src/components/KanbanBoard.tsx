@@ -529,10 +529,6 @@ export default function KanbanBoard() {
   const [formOrderChannel, setFormOrderChannel] = useState<string>("Line");
   const [formOrderChannelOther, setFormOrderChannelOther] = useState<string>("");
   const [formShippingAddress, setFormShippingAddress] = useState<string>("");
-  const [formPhoneRequested, setFormPhoneRequested] = useState<boolean>(false);
-  const [formAddressRequested, setFormAddressRequested] = useState<boolean>(false);
-  const phoneInputRef = useRef<HTMLInputElement | null>(null);
-  const addressInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [formDesc, setFormDesc] = useState<string>("");
   const [formStatus, setFormStatus] = useState<TaskStatus>("todo");
   const [formWorkSize, setFormWorkSize] = useState<WorkSize>("A4");
@@ -1205,8 +1201,6 @@ export default function KanbanBoard() {
     setFormOrderChannel("Line");
     setFormOrderChannelOther("");
     setFormShippingAddress("");
-    setFormPhoneRequested(false);
-    setFormAddressRequested(false);
     setFormDesc("");
     setFormStatus(defaultStatus);
     setFormWorkSize("A4");
@@ -1225,7 +1219,7 @@ export default function KanbanBoard() {
   };
 
   // Open Modal for Editing Task
-  const openEditModal = (task: Task, focusField?: "phone" | "address") => {
+  const openEditModal = (task: Task) => {
     if (!isOwner) return;
     savingTaskRef.current = false;
     setSavingTask(false);
@@ -1249,16 +1243,6 @@ export default function KanbanBoard() {
       setFormOrderChannelOther(rawChannel);
     }
     setFormShippingAddress(task.shipping_address || "");
-    setFormPhoneRequested(
-      focusField === "phone" ||
-        Boolean(task.phone_requested) ||
-        rawDigits.length > 0
-    );
-    setFormAddressRequested(
-      focusField === "address" ||
-        Boolean(task.address_requested) ||
-        Boolean((task.shipping_address || "").trim())
-    );
     setFormDesc(task.description || "");
     setFormStatus(task.status || "todo");
     setFormWorkSize(task.work_size || "A4");
@@ -1285,50 +1269,6 @@ export default function KanbanBoard() {
         : existingHops
     );
     setIsTaskModalOpen(true);
-    if (focusField === "phone") {
-      setTimeout(() => phoneInputRef.current?.focus(), 80);
-    } else if (focusField === "address") {
-      setTimeout(() => addressInputRef.current?.focus(), 80);
-    }
-  };
-
-  const handleRequestContactTag = async (
-    task: Task,
-    kind: "phone" | "address"
-  ) => {
-    if (!isOwner) return;
-    const hasPhone = Boolean((task.customer_phone || "").trim());
-    const hasAddress = Boolean((task.shipping_address || "").trim());
-    if (kind === "phone") {
-      if (hasPhone || task.phone_requested) {
-        openEditModal(task, "phone");
-        return;
-      }
-      const patched: Task = { ...task, phone_requested: true };
-      setTasks((prev) =>
-        dedupeTasksById(prev.map((t) => (t.id === task.id ? patched : t)))
-      );
-      syncAllTasksPatch(task.id, { phone_requested: true });
-      openEditModal(patched, "phone");
-      updateTask(task.id, { phone_requested: true }).catch(() => {
-        loadBoard(selectedMonth);
-      });
-      return;
-    }
-
-    if (hasAddress || task.address_requested) {
-      openEditModal(task, "address");
-      return;
-    }
-    const patched: Task = { ...task, address_requested: true };
-    setTasks((prev) =>
-      dedupeTasksById(prev.map((t) => (t.id === task.id ? patched : t)))
-    );
-    syncAllTasksPatch(task.id, { address_requested: true });
-    openEditModal(patched, "address");
-    updateTask(task.id, { address_requested: true }).catch(() => {
-      loadBoard(selectedMonth);
-    });
   };
 
   const modalRemainingPreview = useMemo(() => {
@@ -1390,9 +1330,6 @@ export default function KanbanBoard() {
     setSavingTask(true);
     try {
       let savedTaskId = editingTask ? editingTask.id : "";
-      const phoneReqFlag = formPhoneRequested || phoneDigits.length > 0;
-      const addrReqFlag =
-        formAddressRequested || formShippingAddress.trim().length > 0;
       if (editingTask) {
         const updatedTask = await updateTask(editingTask.id, {
           title: computedTitle,
@@ -1400,8 +1337,6 @@ export default function KanbanBoard() {
           customer_phone: phoneDigits,
           order_channel: resolvedChannel,
           shipping_address: formShippingAddress.trim(),
-          phone_requested: phoneReqFlag,
-          address_requested: addrReqFlag,
           description: formDesc.trim(),
           status: formStatus,
           work_size: formWorkSize,
@@ -1445,8 +1380,6 @@ export default function KanbanBoard() {
           customer_email: "",
           order_channel: resolvedChannel,
           shipping_address: formShippingAddress.trim(),
-          phone_requested: phoneReqFlag,
-          address_requested: addrReqFlag,
           description: formDesc.trim(),
           status: formStatus,
           work_size: formWorkSize,
@@ -3105,79 +3038,6 @@ export default function KanbanBoard() {
                                 {workSize}
                               </span>
 
-                              {isOwner &&
-                                (() => {
-                                  const hasPhone = Boolean(
-                                    (task.customer_phone || "").trim()
-                                  );
-                                  const hasAddress = Boolean(
-                                    (task.shipping_address || "").trim()
-                                  );
-                                  const phoneReq = Boolean(task.phone_requested);
-                                  const addrReq = Boolean(task.address_requested);
-                                  return (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleRequestContactTag(task, "phone");
-                                        }}
-                                        title={
-                                          hasPhone
-                                            ? "กรอกเบอร์โทรแล้ว (กดเพื่อแก้ไข)"
-                                            : phoneReq
-                                            ? "ขอเบอร์แล้ว — กดเพื่อกรอกเบอร์โทร"
-                                            : "กดเพื่อติ๊กขอเบอร์และกรอกเบอร์โทร"
-                                        }
-                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
-                                          hasPhone
-                                            ? "bg-[#e6f4ea] text-[#2c6b45] border-[#8cd9ad]"
-                                            : phoneReq
-                                            ? "bg-[#e0f2fe] text-[#075985] border-[#7dd3fc] hover:bg-[#bae6fd]"
-                                            : "bg-[#fef3c7] text-[#92400e] border-[#fcd34d] hover:bg-[#fde68a]"
-                                        }`}
-                                      >
-                                        {hasPhone
-                                          ? "ขอเบอร์แล้ว"
-                                          : phoneReq
-                                          ? "ขอเบอร์แล้ว (รอกรอก)"
-                                          : "ยังไม่ขอเบอร์"}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleRequestContactTag(
-                                            task,
-                                            "address"
-                                          );
-                                        }}
-                                        title={
-                                          hasAddress
-                                            ? "กรอกที่อยู่แล้ว (กดเพื่อแก้ไข)"
-                                            : addrReq
-                                            ? "ขอที่อยู่แล้ว — กดเพื่อกรอกที่อยู่"
-                                            : "กดเพื่อติ๊กขอที่อยู่และกรอกที่อยู่"
-                                        }
-                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md border transition ${
-                                          hasAddress
-                                            ? "bg-[#e6f4ea] text-[#2c6b45] border-[#8cd9ad]"
-                                            : addrReq
-                                            ? "bg-[#e0f2fe] text-[#075985] border-[#7dd3fc] hover:bg-[#bae6fd]"
-                                            : "bg-[#fef3c7] text-[#92400e] border-[#fcd34d] hover:bg-[#fde68a]"
-                                        }`}
-                                      >
-                                        {hasAddress
-                                          ? "ขอที่อยู่แล้ว"
-                                          : addrReq
-                                          ? "ขอที่อยู่แล้ว (รอกรอก)"
-                                          : "ยังไม่ขอที่อยู่"}
-                                      </button>
-                                    </>
-                                  );
-                                })()}
-
                               {isCarriedOver && (
                                 <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-[#f3e8ff] text-[#5b3b8c] border border-[#d8b4fe]">
                                   ยกมาจาก {task.month}
@@ -3877,27 +3737,10 @@ export default function KanbanBoard() {
               )}
 
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <label className="text-xs font-bold text-[#77585e]">
-                      เบอร์โทร
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075985] bg-[#e0f2fe]/70 border border-[#7dd3fc] px-2 py-0.5 rounded-lg cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={formPhoneRequested}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setFormPhoneRequested(checked);
-                          if (checked) {
-                            setTimeout(() => phoneInputRef.current?.focus(), 40);
-                          }
-                        }}
-                        className="accent-[#0284c7] w-3.5 h-3.5 rounded"
-                      />
-                      <span>ขอเบอร์แล้ว</span>
-                    </label>
-                  </div>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label className="text-xs font-bold text-[#77585e]">
+                    เบอร์โทร
+                  </label>
                   <div className="inline-flex rounded-lg bg-[#f9e1d3]/60 p-0.5 text-[10px] font-bold">
                     <button
                       type="button"
@@ -3933,7 +3776,6 @@ export default function KanbanBoard() {
                   </div>
                 </div>
                 <input
-                  ref={phoneInputRef}
                   type="tel"
                   inputMode="numeric"
                   maxLength={formPhoneType === "th" ? 10 : undefined}
@@ -3943,7 +3785,6 @@ export default function KanbanBoard() {
                     setFormCustomerPhone(
                       formPhoneType === "th" ? digits.slice(0, 10) : digits
                     );
-                    if (digits.length > 0) setFormPhoneRequested(true);
                     setFormPhoneError("");
                   }}
                   placeholder={
@@ -3953,11 +3794,6 @@ export default function KanbanBoard() {
                   }
                   className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
                 />
-                {formPhoneRequested && formCustomerPhone.length === 0 && !formPhoneError && (
-                  <p className="text-[10px] font-semibold text-[#075985] mt-1">
-                    ขอเบอร์แล้ว — กรอกเบอร์โทรลูกค้าด้านบนเมื่อได้รับ
-                  </p>
-                )}
                 {(formPhoneError || formCustomerPhone.length > 0) && (
                   <div className="flex items-center justify-between mt-0.5">
                     {formPhoneError ? (
@@ -3986,43 +3822,16 @@ export default function KanbanBoard() {
               </div>
 
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                  <label className="text-xs font-bold text-[#77585e]">
-                    ที่อยู่จัดส่งของลูกค้า
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#075985] bg-[#e0f2fe]/70 border border-[#7dd3fc] px-2 py-0.5 rounded-lg cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={formAddressRequested}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setFormAddressRequested(checked);
-                        if (checked) {
-                          setTimeout(() => addressInputRef.current?.focus(), 40);
-                        }
-                      }}
-                      className="accent-[#0284c7] w-3.5 h-3.5 rounded"
-                    />
-                    <span>ขอที่อยู่แล้ว</span>
-                  </label>
-                </div>
+                <label className="block text-xs font-bold text-[#77585e] mb-1">
+                  ที่อยู่จัดส่งของลูกค้า
+                </label>
                 <textarea
-                  ref={addressInputRef}
                   rows={2}
                   value={formShippingAddress}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setFormShippingAddress(val);
-                    if (val.trim().length > 0) setFormAddressRequested(true);
-                  }}
+                  onChange={(e) => setFormShippingAddress(e.target.value)}
                   placeholder="กรอกบ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด และรหัสไปรษณีย์..."
                   className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
                 />
-                {formAddressRequested && !formShippingAddress.trim() && (
-                  <p className="text-[10px] font-semibold text-[#075985] mt-1">
-                    ขอที่อยู่แล้ว — กรอกที่อยู่จัดส่งลูกค้าด้านบนเมื่อได้รับ
-                  </p>
-                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3">

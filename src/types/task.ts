@@ -47,8 +47,6 @@ export interface Task {
   customer_email: string; // อีเมลลูกค้า (legacy / optional)
   order_channel?: string; // ช่องทางสั่งงาน (Line, Tiktok, IG, อื่นๆ / ระบุเอง)
   shipping_address: string; // ที่อยู่จัดส่งของลูกค้า
-  phone_requested?: boolean;
-  address_requested?: boolean;
   description: string;
   status: TaskStatus;
   work_size: WorkSize;
@@ -74,8 +72,6 @@ export interface CreateTaskInput {
   customer_email: string;
   order_channel?: string;
   shipping_address: string;
-  phone_requested?: boolean;
-  address_requested?: boolean;
   description: string;
   status: TaskStatus;
   work_size: WorkSize;

@@ -8,8 +8,6 @@ create table if not exists public.tasks (
   customer_email text not null default '',
   order_channel text not null default 'Line',
   shipping_address text not null default '',
-  phone_requested boolean not null default false,
-  address_requested boolean not null default false,
   description text default '',
   status text not null check (status in ('todo', 'draft', 'waiting_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
   work_size text not null default 'A4', -- Enum: 'A2', 'A3', 'A4', 'A5', '10x15 cm', '20x25 cm', '25x25 cm', '35x35 cm'

@@ -520,8 +520,6 @@ export async function fetchTasksByMonth(
           customer_phone: "",
           customer_email: "",
           shipping_address: "",
-          phone_requested: false,
-          address_requested: false,
           description: row.description || "",
           status: row.status || "todo",
           work_size: row.work_size || "A4",
@@ -614,12 +612,6 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
           customer_email: input.customer_email || "",
           order_channel: (input.order_channel || "Line").trim() || "Line",
           shipping_address: input.shipping_address,
-          phone_requested:
-            Boolean(input.phone_requested) ||
-            Boolean((input.customer_phone || "").trim()),
-          address_requested:
-            Boolean(input.address_requested) ||
-            Boolean((input.shipping_address || "").trim()),
           description: input.description,
           status: input.status,
           work_size: input.work_size,
@@ -657,12 +649,6 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
     customer_email: input.customer_email || "",
     order_channel: (input.order_channel || "Line").trim() || "Line",
     shipping_address: input.shipping_address,
-    phone_requested:
-      Boolean(input.phone_requested) ||
-      Boolean((input.customer_phone || "").trim()),
-    address_requested:
-      Boolean(input.address_requested) ||
-      Boolean((input.shipping_address || "").trim()),
     description: input.description,
     status: input.status,
     work_size: input.work_size || DEFAULT_WORK_SIZES[2],
