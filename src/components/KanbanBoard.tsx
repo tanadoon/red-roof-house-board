@@ -2715,7 +2715,39 @@ export default function KanbanBoard() {
             const colTasks = filteredTasks
               .filter((t) => t.status === col.id)
               .sort(compareTasksBySchedule);
-            const colGroups = groupTasksByDeliveryDate(colTasks);
+            const ungroupedTopTasks =
+              col.id === "delivered" && isOwner
+                ? colTasks.filter((t) => {
+                    const workUnpaid = getRemainingBalance(t) > 0;
+                    const shipUnpaid =
+                      !t.shipping_paid && getTaskCustomerShippingCost(t.id) > 0;
+                    return workUnpaid || shipUnpaid;
+                  })
+                : [];
+            const ungroupedTopIds = new Set(ungroupedTopTasks.map((t) => t.id));
+            const groupedSourceTasks =
+              ungroupedTopTasks.length > 0
+                ? colTasks.filter((t) => !ungroupedTopIds.has(t.id))
+                : colTasks;
+            const colGroups: {
+              dateKey: string;
+              items: Task[];
+              isUngrouped: boolean;
+            }[] = [
+              ...(ungroupedTopTasks.length > 0
+                ? [
+                    {
+                      dateKey: "__unpaid_top__",
+                      items: ungroupedTopTasks,
+                      isUngrouped: true,
+                    },
+                  ]
+                : []),
+              ...groupTasksByDeliveryDate(groupedSourceTasks).map((g) => ({
+                ...g,
+                isUngrouped: false,
+              })),
+            ];
             const isOver = dragOverColumn === col.id;
 
             return (
@@ -2739,13 +2771,13 @@ export default function KanbanBoard() {
                     : "w-full"
                 } rounded-2xl bg-white/85 backdrop-blur-sm border-t-4 ${
                   col.accent
-                } border-x border-b border-[#f9e1d3] shadow-sm flex flex-col min-h-[520px] transition ${
+                } border-x border-b border-[#f9e1d3] shadow-sm flex flex-col h-[72vh] min-h-[460px] max-h-[820px] overflow-hidden transition ${
                   isOver ? "ring-2 ring-[#ca5151] bg-[#f9e1d3]/30" : ""
                 }`}
               >
                 {/* Column Header */}
                 <div
-                  className={`p-3 border-b border-[#f9e1d3] rounded-t-xl flex items-center justify-between ${col.headerBg}`}
+                  className={`p-3 border-b border-[#f9e1d3] rounded-t-xl flex items-center justify-between shrink-0 ${col.headerBg}`}
                 >
                   <div className="flex items-center gap-2">
                     <h2 className="font-bold text-sm text-[#77585e]">
@@ -2769,7 +2801,7 @@ export default function KanbanBoard() {
                 </div>
 
                 {/* Cards Container */}
-                <div className="p-3 space-y-3 flex-1">
+                <div className="p-3 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
                   {colTasks.length === 0 ? (
                     <div className="h-36 rounded-xl border border-dashed border-[#cc8867]/40 bg-[#fdf7f2]/60 flex flex-col items-center justify-center text-[#77585e]/60 text-xs p-3 text-center">
                       <p>ไม่มีงานในสถานะนี้</p>
@@ -2799,35 +2831,39 @@ export default function KanbanBoard() {
                           : "bg-[#f9e1d3]/70 text-[#77585e] border-[#cc8867]/30";
 
                       const groupKey = `${col.id}::${group.dateKey}`;
-                      const isCollapsed = Boolean(collapsedDateGroups[groupKey]);
+                      const isCollapsed =
+                        !group.isUngrouped &&
+                        Boolean(collapsedDateGroups[groupKey]);
 
                       return (
                         <div key={group.dateKey} className="space-y-2.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleDateGroup(groupKey)}
-                            title={
-                              isCollapsed
-                                ? "คลิกเพื่อขยายกลุ่มนี้"
-                                : "คลิกเพื่อย่อกลุ่มนี้"
-                            }
-                            className={`w-full flex items-center justify-between gap-2 text-base font-bold px-3.5 py-2 rounded-xl border shadow-sm cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
-                          >
-                            <span className="flex items-center gap-1.5 min-w-0 truncate">
-                              <span>
-                                📅{" "}
-                                {isNone
-                                  ? "ไม่ระบุวันส่ง"
-                                  : formatShortDate(group.dateKey)}
+                          {!group.isUngrouped && (
+                            <button
+                              type="button"
+                              onClick={() => toggleDateGroup(groupKey)}
+                              title={
+                                isCollapsed
+                                  ? "คลิกเพื่อขยายกลุ่มนี้"
+                                  : "คลิกเพื่อย่อกลุ่มนี้"
+                              }
+                              className={`w-full flex items-center justify-between gap-2 text-base font-bold px-3.5 py-2 rounded-xl border shadow-sm cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
+                            >
+                              <span className="flex items-center gap-1.5 min-w-0 truncate">
+                                <span>
+                                  📅{" "}
+                                  {isNone
+                                    ? "ไม่ระบุวันส่ง"
+                                    : formatShortDate(group.dateKey)}
+                                </span>
+                                <span className="opacity-75">
+                                  ({group.items.length})
+                                </span>
                               </span>
-                              <span className="opacity-75">
-                                ({group.items.length})
+                              <span className="text-base leading-none shrink-0 font-bold">
+                                {isCollapsed ? "▸" : "▾"}
                               </span>
-                            </span>
-                            <span className="text-base leading-none shrink-0 font-bold">
-                              {isCollapsed ? "▸" : "▾"}
-                            </span>
-                          </button>
+                            </button>
+                          )}
                           {!isCollapsed &&
                             group.items.map((task) => {
                       const checkDate = task.delivery_date || task.due_date;
