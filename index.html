@@ -5067,19 +5067,20 @@
 
                           return (
                             <div key={group.dateKey} className="space-y-2.5">
-                              <div className="flex items-center gap-1.5 pt-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleDateGroup(groupKey)}
-                                  title={isCollapsed ? "คลิกเพื่อขยายกลุ่มนี้" : "คลิกเพื่อย่อกลุ่มนี้"}
-                                  className={`inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-full border shrink-0 cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
-                                >
-                                  <span className="text-xs leading-none">{isCollapsed ? "▸" : "▾"}</span>
+                              <button
+                                type="button"
+                                onClick={() => toggleDateGroup(groupKey)}
+                                title={isCollapsed ? "คลิกเพื่อขยายกลุ่มนี้" : "คลิกเพื่อย่อกลุ่มนี้"}
+                                className={`w-full flex items-center justify-between gap-2 text-base font-bold px-3.5 py-2 rounded-xl border shadow-sm cursor-pointer hover:brightness-95 transition ${groupBadgeStyle}`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0 truncate">
                                   <span>📅 {isNone ? "ไม่ระบุวันส่ง" : formatShortDate(group.dateKey)}</span>
                                   <span className="opacity-75">({group.items.length})</span>
-                                </button>
-                                <div className="flex-1 h-px bg-[#f9e1d3]" />
-                              </div>
+                                </span>
+                                <span className="text-base leading-none shrink-0 font-bold">
+                                  {isCollapsed ? "▸" : "▾"}
+                                </span>
+                              </button>
                               {!isCollapsed &&
                                 group.items.map((task) => {
                           const checkDate = task.delivery_date || task.due_date;
