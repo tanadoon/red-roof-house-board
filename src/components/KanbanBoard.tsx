@@ -781,6 +781,45 @@ export default function KanbanBoard() {
     refreshOverviewData(authRole);
   }, [viewMode, authUser, authRole]);
 
+  const hasOpenModal =
+    isTaskModalOpen || isBatchShippingOpen || Boolean(pendingDeliveryTask);
+
+  useEffect(() => {
+    if (!hasOpenModal || typeof window === "undefined") return;
+    const scrollY = window.scrollY;
+    const docEl = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = docEl.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyTouchAction = body.style.touchAction;
+
+    docEl.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    body.style.touchAction = "none";
+
+    return () => {
+      docEl.style.overflow = prevHtmlOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+      body.style.overflow = prevBodyOverflow;
+      body.style.touchAction = prevBodyTouchAction;
+      window.scrollTo(0, scrollY);
+    };
+  }, [hasOpenModal]);
+
   const handleQuotaChange = (size: WorkSize, newLimit: number) => {
     if (!isOwner) return;
     const safeLimit = Math.max(0, Math.min(999, Number(newLimit) || 0));
@@ -3574,8 +3613,8 @@ export default function KanbanBoard() {
 
       {/* Delivery Unpaid Confirmation Modal */}
       {pendingDeliveryTask && (
-        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/55 backdrop-blur-sm flex items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] lg:p-4 overflow-hidden">
-          <div className="bg-white border-2 border-[#ca5151] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-full overflow-y-auto overflow-x-hidden">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/55 backdrop-blur-sm flex items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] lg:p-4 overflow-hidden touch-none overscroll-none">
+          <div className="bg-white border-2 border-[#ca5151] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 max-h-full overflow-y-auto overflow-x-hidden overscroll-contain touch-auto">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#ffd590]/60 text-[#ca5151] border border-[#cc8867] mb-2">
@@ -3705,8 +3744,8 @@ export default function KanbanBoard() {
 
       {/* Create / Edit Task Modal */}
       {isTaskModalOpen && (
-        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] px-0 pb-0 sm:px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:p-4 overflow-hidden">
-          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full shadow-2xl max-h-full sm:max-h-[85dvh] lg:max-h-[90dvh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/50 backdrop-blur-sm flex items-end sm:items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] px-0 pb-0 sm:px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:p-4 overflow-hidden touch-none overscroll-none">
+          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-xl w-full shadow-2xl max-h-full sm:max-h-[85dvh] lg:max-h-[90dvh] flex flex-col overflow-hidden touch-auto">
             <div className="flex items-center justify-between px-5 pt-4 pb-3 sm:px-6 sm:pt-5 border-b border-[#f9e1d3] shrink-0 bg-white">
               <h2 className="text-base font-bold text-[#77585e]">
                 {editingTask ? "แก้ไขรายละเอียดงาน" : "เพิ่มคิวงานใหม่"}

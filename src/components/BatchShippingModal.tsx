@@ -495,8 +495,8 @@ export default function BatchShippingModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 h-[100dvh] flex items-center justify-center bg-black/50 backdrop-blur-sm pt-[max(3.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] px-3 sm:px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:p-4 overflow-hidden">
-      <div className="bg-white border-2 border-[#f9e1d3] rounded-2xl w-full max-w-4xl max-h-full sm:max-h-[85dvh] lg:max-h-[90dvh] overflow-hidden shadow-2xl flex flex-col">
+    <div className="fixed inset-0 z-50 h-[100dvh] flex items-center justify-center bg-black/50 backdrop-blur-sm pt-[max(3.5rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] px-3 sm:px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:p-4 overflow-hidden touch-none overscroll-none">
+      <div className="bg-white border-2 border-[#f9e1d3] rounded-2xl w-full max-w-4xl max-h-full sm:max-h-[85dvh] lg:max-h-[90dvh] overflow-hidden shadow-2xl flex flex-col touch-auto">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#f9e1d3] bg-gradient-to-r from-[#789ea5] to-[#5d8289] text-white">
           <div>
