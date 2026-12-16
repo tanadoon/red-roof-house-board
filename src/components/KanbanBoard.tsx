@@ -2679,7 +2679,7 @@ export default function KanbanBoard() {
                   if (!isOwner) return;
                   onDrop(e, col.id);
                 }}
-                className={`snap-start shrink-0 ${
+                className={`snap-start shrink-0 min-w-0 ${
                   mobileStageTab === "all"
                     ? "w-[85vw] sm:w-[300px] 2xl:w-auto"
                     : "w-full"
@@ -2840,7 +2840,7 @@ export default function KanbanBoard() {
                                   placement
                                 );
                             }}
-                            className={`rounded-2xl border p-3.5 shadow-sm transition space-y-2.5 ${
+                            className={`rounded-2xl border p-3 shadow-sm transition space-y-2.5 min-w-0 overflow-hidden ${
                               draggedTaskId === task.id ? "opacity-45" : ""
                             } ${
                               isOwner
@@ -3321,7 +3321,7 @@ export default function KanbanBoard() {
                               </div>
                             );
                           })()}
-                          <div className="pt-2 border-t border-[#f9e1d3] flex items-center justify-between gap-2">
+                          <div className="pt-2 border-t border-[#f9e1d3] flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                             <span
                               className={`text-[11px] shrink-0 ${
                                 dueState === "overdue" &&
@@ -3342,7 +3342,7 @@ export default function KanbanBoard() {
                                     e.target.value as TaskStatus
                                   )
                                 }
-                                className="bg-[#f9e1d3]/50 border border-[#cc8867]/40 text-[#77585e] font-semibold rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#ca5151]"
+                                className="card-status-select bg-[#f9e1d3]/50 border border-[#cc8867]/40 text-[#77585e] font-semibold rounded-lg py-1 text-[11px] min-w-0 max-w-full focus:outline-none focus:border-[#ca5151]"
                               >
                                 {COLUMNS.map((c) => (
                                   <option

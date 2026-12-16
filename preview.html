@@ -77,6 +77,12 @@
       padding-right: 2rem !important;
       padding-left: 0.75rem !important;
     }
+    select.card-status-select {
+      padding-left: 0.45rem !important;
+      padding-right: 1.45rem !important;
+      background-position: right 0.35rem center;
+      background-size: 0.75rem;
+    }
   </style>
 </head>
 <body class="min-h-screen w-full max-w-full overflow-x-clip text-[#4a3539]">
@@ -4953,7 +4959,7 @@
                       setDragOverTarget(null);
                       if (id) handleDropOnBoard(id, col.id, null, "after");
                     }}
-                    className={`snap-start shrink-0 ${
+                    className={`snap-start shrink-0 min-w-0 ${
                       mobileStageTab === "all"
                         ? "w-[85vw] sm:w-[300px] 2xl:w-auto"
                         : "w-full"
@@ -5077,7 +5083,7 @@
                                   setDragOverTarget(null);
                                   if (id) handleDropOnBoard(id, col.id, task.id, placement);
                                 }}
-                                className={`rounded-2xl border p-3.5 shadow-sm transition space-y-2.5 ${
+                                className={`rounded-2xl border p-3 shadow-sm transition space-y-2.5 min-w-0 overflow-hidden ${
                                   draggedTaskId === task.id ? "opacity-45" : ""
                                 } ${
                                   isOwner ? "hover:shadow-md cursor-grab active:cursor-grabbing" : ""
@@ -5464,7 +5470,7 @@
                                   </div>
                                 );
                               })()}
-                              <div className="pt-2 border-t border-[#f9e1d3] flex items-center justify-between gap-2">
+                              <div className="pt-2 border-t border-[#f9e1d3] flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                                 <span className={`text-[11px] shrink-0 ${
                                   dueState === "overdue" && task.status !== "delivered"
                                     ? "text-[#ca5151] font-bold"
@@ -5477,7 +5483,7 @@
                                   <select
                                     value={task.status}
                                     onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                                    className="bg-[#f9e1d3]/50 border border-[#cc8867]/40 text-[#77585e] font-semibold rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-[#ca5151]"
+                                    className="card-status-select bg-[#f9e1d3]/50 border border-[#cc8867]/40 text-[#77585e] font-semibold rounded-lg py-1 text-[11px] min-w-0 max-w-full focus:outline-none focus:border-[#ca5151]"
                                   >
                                     {COLUMNS.map((c) => (
                                       <option key={c.id} value={c.id}>{c.title}</option>

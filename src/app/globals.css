@@ -59,3 +59,10 @@ select {
   padding-right: 2rem !important;
   padding-left: 0.75rem !important;
 }
+
+select.card-status-select {
+  padding-left: 0.45rem !important;
+  padding-right: 1.45rem !important;
+  background-position: right 0.35rem center;
+  background-size: 0.75rem;
+}
