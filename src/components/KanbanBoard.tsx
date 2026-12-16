@@ -3719,7 +3719,7 @@ export default function KanbanBoard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
-                    ชื่อลูกค้า * (การ์ดจะขึ้นต้นว่า &quot;คุณ ...&quot;)
+                    ชื่อลูกค้า *
                   </label>
                   <input
                     type="text"
