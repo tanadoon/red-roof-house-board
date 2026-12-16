@@ -3912,9 +3912,9 @@ export default function KanbanBoard() {
                 </div>
               </div>
 
-              {/* Frame Type, Image Type & Order Date (for Overview & Best Seller) */}
+              {/* Frame Type, Image Type, Order Date & Brief */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+                <div className="order-1 sm:order-1">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     ประเภทกรอบ
                   </label>
@@ -3935,7 +3935,7 @@ export default function KanbanBoard() {
                       ) && <option value={formFrameType}>{formFrameType}</option>}
                   </select>
                 </div>
-                <div>
+                <div className="order-2 sm:order-2">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     ประเภทภาพ
                   </label>
@@ -3956,7 +3956,7 @@ export default function KanbanBoard() {
                       ) && <option value={formImageType}>{formImageType}</option>}
                   </select>
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 order-4 sm:order-3">
                   <label className="block text-xs font-bold text-[#77585e] mb-1">
                     วันที่รับออเดอร์
                   </label>
@@ -3967,19 +3967,18 @@ export default function KanbanBoard() {
                     className="block w-full min-w-0 max-w-full bg-[#fdf7f2] border border-[#cc8867]/40 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151]"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#77585e] mb-1">
-                  รายละเอียดบรีฟเพิ่มเติม
-                </label>
-                <textarea
-                  rows={2}
-                  value={formDesc}
-                  onChange={(e) => setFormDesc(e.target.value)}
-                  placeholder="จดบันทึกบรีฟลูกค้า สีกรอบ หรือข้อความการ์ด..."
-                  className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
-                />
+                <div className="order-3 sm:order-4 sm:col-span-3">
+                  <label className="block text-xs font-bold text-[#77585e] mb-1">
+                    รายละเอียดบรีฟเพิ่มเติม
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={formDesc}
+                    onChange={(e) => setFormDesc(e.target.value)}
+                    placeholder="จดบันทึกบรีฟลูกค้า สีกรอบ หรือข้อความการ์ด..."
+                    className="w-full bg-[#fdf7f2] border border-[#f9e1d3] rounded-xl px-3.5 py-2 text-sm text-[#4a3539] focus:outline-none focus:border-[#ca5151] focus:bg-white"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
