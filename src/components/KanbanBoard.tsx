@@ -250,6 +250,48 @@ function getDueStatus(
   return "upcoming";
 }
 
+function compareDateAsc(a?: string | null, b?: string | null): number {
+  const va = (a || "").trim();
+  const vb = (b || "").trim();
+  if (va && vb) return va.localeCompare(vb);
+  if (va) return -1;
+  if (vb) return 1;
+  return 0;
+}
+
+function compareTasksBySchedule(a: Task, b: Task): number {
+  const byDelivery = compareDateAsc(a.delivery_date, b.delivery_date);
+  if (byDelivery !== 0) return byDelivery;
+
+  const byDue = compareDateAsc(a.due_date, b.due_date);
+  if (byDue !== 0) return byDue;
+
+  const orderA = a.order_date || (a.created_at ? a.created_at.slice(0, 10) : "");
+  const orderB = b.order_date || (b.created_at ? b.created_at.slice(0, 10) : "");
+  const byOrder = compareDateAsc(orderA, orderB);
+  if (byOrder !== 0) return byOrder;
+
+  return (a.created_at || "").localeCompare(b.created_at || "");
+}
+
+function groupTasksByDeliveryDate(
+  sortedTasks: Task[]
+): { dateKey: string; items: Task[] }[] {
+  const groups: { dateKey: string; items: Task[] }[] = [];
+  const indexByKey = new Map<string, number>();
+  sortedTasks.forEach((t) => {
+    const key = (t.delivery_date || "").trim() || "__none__";
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      groups[existingIdx].items.push(t);
+    } else {
+      indexByKey.set(key, groups.length);
+      groups.push({ dateKey: key, items: [t] });
+    }
+  });
+  return groups;
+}
+
 function getBangkokDateStr(isoStr?: string | null): string {
   if (!isoStr) return "";
   const d = new Date(isoStr);
@@ -2661,7 +2703,10 @@ export default function KanbanBoard() {
           }
         >
           {visibleColumns.map((col) => {
-            const colTasks = filteredTasks.filter((t) => t.status === col.id);
+            const colTasks = filteredTasks
+              .filter((t) => t.status === col.id)
+              .sort(compareTasksBySchedule);
+            const colGroups = groupTasksByDeliveryDate(colTasks);
             const isOver = dragOverColumn === col.id;
 
             return (
@@ -2729,7 +2774,40 @@ export default function KanbanBoard() {
                       )}
                     </div>
                   ) : (
-                    colTasks.map((task) => {
+                    colGroups.map((group) => {
+                      const isNone = group.dateKey === "__none__";
+                      const groupDue = getDueStatus(
+                        isNone ? null : group.dateKey,
+                        col.id
+                      );
+                      const groupBadgeStyle =
+                        groupDue === "overdue"
+                          ? "bg-[#ffc0b8]/45 text-[#ca5151] border-[#ca5151]/35"
+                          : groupDue === "due_today"
+                          ? "bg-[#ffd590]/60 text-[#9c5a14] border-[#cc8867]/45"
+                          : groupDue === "completed"
+                          ? "bg-[#6b9078]/15 text-[#4c6b57] border-[#6b9078]/35"
+                          : "bg-[#f9e1d3]/70 text-[#77585e] border-[#cc8867]/30";
+
+                      return (
+                        <div key={group.dateKey} className="space-y-2.5">
+                          <div className="flex items-center gap-1.5 pt-0.5">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${groupBadgeStyle}`}
+                            >
+                              <span>
+                                📅{" "}
+                                {isNone
+                                  ? "ไม่ระบุวันส่ง"
+                                  : formatShortDate(group.dateKey)}
+                              </span>
+                              <span className="opacity-75">
+                                ({group.items.length})
+                              </span>
+                            </span>
+                            <div className="flex-1 h-px bg-[#f9e1d3]" />
+                          </div>
+                          {group.items.map((task) => {
                       const checkDate = task.delivery_date || task.due_date;
                       const dueState = isTaskOverdue(task, allStatusHistory)
                         ? "overdue"
@@ -3366,6 +3444,9 @@ export default function KanbanBoard() {
                           <div className="h-1.5 rounded-full bg-[#ca5151] shadow-sm transition-all" />
                         )}
                         </React.Fragment>
+                      );
+                    })}
+                        </div>
                       );
                     })
                   )}
