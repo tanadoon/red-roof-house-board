@@ -59,3 +59,119 @@ create table if not exists public.shipping_hops (
 
 create index if not exists idx_shipping_hops_task_id on public.shipping_hops (task_id);
 create index if not exists idx_shipping_hops_shipped_at on public.shipping_hops (shipped_at);
+
+-- Employee role support and narrowly scoped SECURITY DEFINER RPCs
+alter table if exists public.user_roles
+  drop constraint if exists user_roles_role_check;
+
+alter table if exists public.user_roles
+  add constraint user_roles_role_check check (role in ('owner', 'employee', 'viewer'));
+
+create or replace function public.employee_move_task_status(
+  p_task_id uuid,
+  p_new_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_current_status text;
+begin
+  select role into v_role
+  from public.user_roles
+  where user_id = auth.uid();
+
+  if v_role is null or v_role not in ('owner', 'employee') then
+    raise exception 'forbidden: only owner or employee can move tasks';
+  end if;
+
+  if p_new_status is null or p_new_status not in ('cutting', 'framing', 'backdrop', 'ready_to_ship') then
+    raise exception 'invalid_status: employee can only move within production lanes';
+  end if;
+
+  select status into v_current_status
+  from public.tasks
+  where id = p_task_id;
+
+  if not found then
+    raise exception 'task_not_found';
+  end if;
+
+  if v_current_status not in ('cutting', 'framing', 'backdrop', 'ready_to_ship') then
+    raise exception 'forbidden_lane: task is outside production lanes';
+  end if;
+
+  if v_current_status = p_new_status then
+    return;
+  end if;
+
+  update public.tasks
+  set status = p_new_status,
+      updated_at = now()
+  where id = p_task_id;
+
+  update public.task_status_history
+  set exited_at = now()
+  where task_id = p_task_id
+    and exited_at is null;
+
+  insert into public.task_status_history (task_id, status, entered_at, exited_at)
+  values (p_task_id, p_new_status, now(), null);
+end;
+$$;
+
+create or replace function public.employee_update_framing_steps(
+  p_task_id uuid,
+  p_framing_steps jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_current_status text;
+  v_clean jsonb;
+begin
+  select role into v_role
+  from public.user_roles
+  where user_id = auth.uid();
+
+  if v_role is null or v_role not in ('owner', 'employee') then
+    raise exception 'forbidden: only owner or employee can update framing steps';
+  end if;
+
+  select status into v_current_status
+  from public.tasks
+  where id = p_task_id;
+
+  if not found then
+    raise exception 'task_not_found';
+  end if;
+
+  if v_current_status <> 'framing' then
+    raise exception 'forbidden_lane: framing steps can only be updated while in framing lane';
+  end if;
+
+  v_clean := jsonb_build_object(
+    'attach_frame', coalesce((p_framing_steps->>'attach_frame')::boolean, false),
+    'make_flowers', coalesce((p_framing_steps->>'make_flowers')::boolean, false),
+    'make_backdrop', coalesce((p_framing_steps->>'make_backdrop')::boolean, false)
+  );
+
+  update public.tasks
+  set framing_steps = v_clean,
+      updated_at = now()
+  where id = p_task_id;
+end;
+$$;
+
+revoke all on function public.employee_move_task_status(uuid, text) from public, anon;
+grant execute on function public.employee_move_task_status(uuid, text) to authenticated;
+
+revoke all on function public.employee_update_framing_steps(uuid, jsonb) from public, anon;
+grant execute on function public.employee_update_framing_steps(uuid, jsonb) to authenticated;

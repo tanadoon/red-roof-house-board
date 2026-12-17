@@ -2873,6 +2873,18 @@
       const [authBusy, setAuthBusy] = useState(false);
 
       const isOwner = authRole === "owner";
+      const isEmployee = authRole === "employee";
+      const canOperateProduction = isOwner || isEmployee;
+      const roleBadgeLabel = isOwner
+        ? "Owner"
+        : isEmployee
+        ? "พนักงาน (Employee)"
+        : "Viewer";
+      const roleBadgeClass = isOwner
+        ? "bg-[#ca5151]/15 text-[#ca5151]"
+        : isEmployee
+        ? "bg-[#cc8867]/20 text-[#9c5a14]"
+        : "bg-[#789ea5]/20 text-[#4a6b72]";
 
       const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthStr());
       const [viewMode, setViewMode] = useState("board");
@@ -3298,6 +3310,9 @@
             .maybeSingle();
           if (!error && data && data.role === "owner") {
             return "owner";
+          }
+          if (!error && data && data.role === "employee") {
+            return "employee";
           }
         } catch {
           // Default to viewer
@@ -4189,15 +4204,84 @@
         await loadBoard(selectedMonth);
       };
 
+      const employeeMoveTaskStatusCloud = async (taskId, newStatus) => {
+        const client = getSupabaseClient();
+        if (client) {
+          const { error } = await client.rpc("employee_move_task_status", {
+            p_task_id: taskId,
+            p_new_status: newStatus,
+          });
+          if (error) {
+            throw new Error(error.message || "ไม่สามารถอัปเดตสถานะงานได้");
+          }
+          return;
+        }
+        const all = loadLocalTasks().map((t) =>
+          t.id === taskId ? { ...t, status: newStatus, updated_at: new Date().toISOString() } : t
+        );
+        saveLocalTasks(all);
+        await recordStatusTransition(taskId, newStatus);
+      };
+
+      const employeeUpdateFramingStepsCloud = async (taskId, framingSteps) => {
+        const sanitized = {
+          attach_frame: Boolean(framingSteps && framingSteps.attach_frame),
+          make_flowers: Boolean(framingSteps && framingSteps.make_flowers),
+          make_backdrop: Boolean(framingSteps && framingSteps.make_backdrop),
+        };
+        const client = getSupabaseClient();
+        if (client) {
+          const { error } = await client.rpc("employee_update_framing_steps", {
+            p_task_id: taskId,
+            p_framing_steps: sanitized,
+          });
+          if (error) {
+            throw new Error(error.message || "ไม่สามารถอัปเดตขั้นตอนย่อยได้");
+          }
+          return;
+        }
+        const all = loadLocalTasks().map((t) =>
+          t.id === taskId ? { ...t, framing_steps: sanitized, updated_at: new Date().toISOString() } : t
+        );
+        saveLocalTasks(all);
+      };
+
       const commitStatusChange = async (
         taskId,
         newStatus,
         alsoMarkPaid = false,
         alsoMarkShippingPaid = false
       ) => {
-        if (movingTaskIdsRef.current.has(taskId)) return;
+        if (!canOperateProduction || movingTaskIdsRef.current.has(taskId)) return;
         const target = tasks.find((t) => t.id === taskId);
         if (!target) return;
+
+        if (!isOwner) {
+          if (
+            !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
+            !VIEWER_VISIBLE_STATUSES.includes(newStatus)
+          ) {
+            return;
+          }
+          movingTaskIdsRef.current.add(taskId);
+          setTasks((prev) =>
+            dedupeTasksById(
+              prev.map((t) =>
+                t.id === taskId ? { ...t, status: newStatus, updated_at: new Date().toISOString() } : t
+              )
+            )
+          );
+          try {
+            await employeeMoveTaskStatusCloud(taskId, newStatus);
+            loadStatusHistoryFromCloud().catch(() => {});
+          } catch (err) {
+            await loadBoard(selectedMonth);
+            alert(err?.message || "อัปเดตสถานะไม่สำเร็จ");
+          } finally {
+            movingTaskIdsRef.current.delete(taskId);
+          }
+          return;
+        }
 
         const updatedMonth =
           newStatus === "delivered" && target.month < selectedMonth
@@ -4254,9 +4338,20 @@
       };
 
       const handleStatusChange = async (taskId, newStatus) => {
-        if (!isOwner) return;
+        if (!canOperateProduction) return;
         const target = tasks.find((t) => t.id === taskId);
         if (!target || target.status === newStatus) return;
+
+        if (!isOwner) {
+          if (
+            !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
+            !VIEWER_VISIBLE_STATUSES.includes(newStatus)
+          ) {
+            return;
+          }
+          await commitStatusChange(taskId, newStatus, false, false);
+          return;
+        }
 
         const hasUnpaidWork = getRemainingBalance(target) > 0;
         const custShipCost = getTaskCustomerShippingCost(target.id);
@@ -4276,9 +4371,37 @@
         _targetTaskId = null,
         _placement = "after"
       ) => {
-        if (!isOwner || movingTaskIdsRef.current.has(taskId)) return;
+        if (!canOperateProduction || movingTaskIdsRef.current.has(taskId)) return;
         const draggedTask = tasks.find((t) => t.id === taskId);
         if (!draggedTask || draggedTask.status === targetStatus) return;
+
+        if (!isOwner) {
+          if (
+            !VIEWER_VISIBLE_STATUSES.includes(draggedTask.status) ||
+            !VIEWER_VISIBLE_STATUSES.includes(targetStatus)
+          ) {
+            return;
+          }
+          const movedTask = {
+            ...draggedTask,
+            status: targetStatus,
+            updated_at: new Date().toISOString(),
+          };
+          movingTaskIdsRef.current.add(taskId);
+          setTasks((prev) =>
+            dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
+          );
+          try {
+            await employeeMoveTaskStatusCloud(taskId, targetStatus);
+            loadStatusHistoryFromCloud().catch(() => {});
+          } catch (err) {
+            await loadBoard(selectedMonth);
+            alert(err?.message || "อัปเดตสถานะไม่สำเร็จ");
+          } finally {
+            movingTaskIdsRef.current.delete(taskId);
+          }
+          return;
+        }
 
         if (targetStatus === "delivered") {
           const hasUnpaidWork = getRemainingBalance(draggedTask) > 0;
@@ -4411,7 +4534,7 @@
       };
 
       const handleToggleFramingStep = async (task, stepKey) => {
-        if (!isOwner) return;
+        if (!canOperateProduction || task.status !== "framing") return;
         const currentSteps = {
           ...DEFAULT_FRAMING_STEPS,
           ...(task.framing_steps || {}),
@@ -4425,19 +4548,28 @@
             t.id === task.id ? { ...t, framing_steps: nextSteps } : t
           )
         );
-        syncAllTasksPatch(task.id, { framing_steps: nextSteps });
-        const all = loadLocalTasks().map((t) =>
-          t.id === task.id ? { ...t, framing_steps: nextSteps } : t
-        );
-        saveLocalTasks(all);
-        const client = getSupabaseClient();
-        if (client) {
-          const { error } = await client
-            .from("tasks")
-            .update({ framing_steps: nextSteps, updated_at: new Date().toISOString() })
-            .eq("id", task.id);
-          if (error) {
+        if (isOwner) {
+          syncAllTasksPatch(task.id, { framing_steps: nextSteps });
+          const all = loadLocalTasks().map((t) =>
+            t.id === task.id ? { ...t, framing_steps: nextSteps } : t
+          );
+          saveLocalTasks(all);
+          const client = getSupabaseClient();
+          if (client) {
+            const { error } = await client
+              .from("tasks")
+              .update({ framing_steps: nextSteps, updated_at: new Date().toISOString() })
+              .eq("id", task.id);
+            if (error) {
+              await loadBoard(selectedMonth);
+            }
+          }
+        } else {
+          try {
+            await employeeUpdateFramingStepsCloud(task.id, nextSteps);
+          } catch (err) {
             await loadBoard(selectedMonth);
+            alert(err?.message || "อัปเดตขั้นตอนย่อยไม่สำเร็จ");
           }
         }
       };
@@ -4600,12 +4732,8 @@
 
                 {/* Mobile & iPad Role + SignOut */}
                 <div className="flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
-                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
-                    isOwner
-                      ? "bg-[#ca5151]/15 text-[#ca5151]"
-                      : "bg-[#789ea5]/20 text-[#4a6b72]"
-                  }`}>
-                    {isOwner ? "Owner" : "Viewer"}
+                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${roleBadgeClass}`}>
+                    {roleBadgeLabel}
                   </span>
                   <span className="text-xs text-[#77585e]/80 max-w-[150px] truncate hidden sm:inline">
                     {authUser.email}
@@ -4703,12 +4831,8 @@
 
                 {/* Desktop Role + Email + SignOut */}
                 <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
-                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
-                    isOwner
-                      ? "bg-[#ca5151]/15 text-[#ca5151]"
-                      : "bg-[#789ea5]/20 text-[#4a6b72]"
-                  }`}>
-                    {isOwner ? "Owner" : "Viewer"}
+                  <span className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${roleBadgeClass}`}>
+                    {roleBadgeLabel}
                   </span>
                   <span className="text-xs text-[#77585e]/80 max-w-[140px] truncate">
                     {authUser.email}
@@ -5284,7 +5408,7 @@
                   <div
                     key={col.id}
                     onDragOver={(e) => {
-                      if (!isOwner) return;
+                      if (!canOperateProduction) return;
                       e.preventDefault();
                       setDragOverColumn(col.id);
                     }}
@@ -5293,7 +5417,7 @@
                       setDragOverTarget(null);
                     }}
                     onDrop={(e) => {
-                      if (!isOwner) return;
+                      if (!canOperateProduction) return;
                       e.preventDefault();
                       const id = e.dataTransfer.getData("text/plain") || draggedTaskId;
                       setDraggedTaskId(null);
@@ -5422,9 +5546,9 @@
                                 <div className="h-1.5 rounded-full bg-[#ca5151] shadow-sm transition-all" />
                               )}
                               <div
-                                draggable={isOwner}
+                                draggable={canOperateProduction}
                                 onDragStart={(e) => {
-                                  if (!isOwner) return;
+                                  if (!canOperateProduction) return;
                                   setDraggedTaskId(task.id);
                                   e.dataTransfer.setData("text/plain", task.id);
                                 }}
@@ -5434,7 +5558,7 @@
                                   setDragOverTarget(null);
                                 }}
                                 onDragOver={(e) => {
-                                  if (!isOwner || !draggedTaskId || draggedTaskId === task.id) return;
+                                  if (!canOperateProduction || !draggedTaskId || draggedTaskId === task.id) return;
                                   e.preventDefault();
                                   e.stopPropagation();
                                   const rect = e.currentTarget.getBoundingClientRect();
@@ -5450,7 +5574,7 @@
                                   );
                                 }}
                                 onDrop={(e) => {
-                                  if (!isOwner) return;
+                                  if (!canOperateProduction) return;
                                   e.preventDefault();
                                   e.stopPropagation();
                                   const id = e.dataTransfer.getData("text/plain") || draggedTaskId;
@@ -5465,7 +5589,7 @@
                                 className={`rounded-2xl border p-3 shadow-sm transition space-y-2.5 min-w-0 overflow-hidden ${
                                   draggedTaskId === task.id ? "opacity-45" : ""
                                 } ${
-                                  isOwner ? "hover:shadow-md cursor-grab active:cursor-grabbing" : ""
+                                  canOperateProduction ? "hover:shadow-md cursor-grab active:cursor-grabbing" : ""
                                 } ${
                                 isDeliveredButUnpaid
                                   ? "border-2 border-[#cc8867] bg-[#ffd590]/20"
@@ -5622,7 +5746,7 @@
                                             ? "bg-[#6b9078] text-white border-[#557560]"
                                             : "bg-white text-[#77585e] border-[#cc8867]/40"
                                         }`;
-                                        if (!isOwner) {
+                                        if (!canOperateProduction) {
                                           return (
                                             <div key={item.key} className={pillClass}>
                                               {checked && (
@@ -5882,31 +6006,45 @@
                                 const durText = formatDuration(enteredAt, stoppedAt, nowTick);
                                 return (
                                   <div className="flex items-center justify-between gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditModal(task)}
-                                      title="คลิกเพื่อดูประวัติเวลาทุกเลน"
-                                      className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
-                                        isDeliveredPaidStopped
-                                          ? "bg-[#6b9078]/12 text-[#4c6b57] border-[#6b9078]/35"
+                                    {isOwner ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(task)}
+                                        title="คลิกเพื่อดูประวัติเวลาทุกเลน"
+                                        className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
+                                          isDeliveredPaidStopped
+                                            ? "bg-[#6b9078]/12 text-[#4c6b57] border-[#6b9078]/35"
+                                            : task.status === "delivered" && isDeliveredButUnpaid
+                                            ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                            : isStaleInLane
+                                            ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                            : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3] hover:border-[#cc8867]"
+                                        }`}
+                                      >
+                                        {isDeliveredPaidStopped
+                                          ? stoppedAt
+                                            ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
+                                            : "จ่ายครบแล้ว (หยุดจับเวลา)"
                                           : task.status === "delivered" && isDeliveredButUnpaid
-                                          ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                          ? `รอเก็บเงิน ${durText}`
                                           : isStaleInLane
-                                          ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
-                                          : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3] hover:border-[#cc8867]"
-                                      }`}
-                                    >
-                                      {isDeliveredPaidStopped
-                                        ? stoppedAt
-                                          ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
-                                          : "จ่ายครบแล้ว (หยุดจับเวลา)"
-                                        : task.status === "delivered" && isDeliveredButUnpaid
-                                        ? `รอเก็บเงิน ${durText}`
-                                        : isStaleInLane
-                                        ? `ค้างเลนนี้ ${durText}`
-                                        : `ในเลนนี้ ${durText}`}
-                                    </button>
-                                    {taskHistory.length > 1 && (
+                                          ? `ค้างเลนนี้ ${durText}`
+                                          : `ในเลนนี้ ${durText}`}
+                                      </button>
+                                    ) : (
+                                      <span
+                                        className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                                          isStaleInLane
+                                            ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                            : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3]"
+                                        }`}
+                                      >
+                                        {isStaleInLane
+                                          ? `ค้างเลนนี้ ${durText}`
+                                          : `ในเลนนี้ ${durText}`}
+                                      </span>
+                                    )}
+                                    {isOwner && taskHistory.length > 1 && (
                                       <button
                                         type="button"
                                         onClick={() => openEditModal(task)}
@@ -5934,13 +6072,13 @@
                                   </span>
                                 </div>
 
-                                {isOwner ? (
+                                {canOperateProduction ? (
                                   <select
                                     value={task.status}
                                     onChange={(e) => handleStatusChange(task.id, e.target.value)}
                                     className="w-full card-status-select bg-[#f9e1d3]/55 border border-[#cc8867]/45 text-[#77585e] font-semibold rounded-xl py-1.5 text-xs focus:outline-none focus:border-[#ca5151]"
                                   >
-                                    {COLUMNS.map((c) => (
+                                    {availableColumns.map((c) => (
                                       <option key={c.id} value={c.id}>{c.title}</option>
                                     ))}
                                   </select>

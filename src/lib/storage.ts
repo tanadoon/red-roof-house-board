@@ -5,6 +5,7 @@ import {
   DEFAULT_FRAMING_STEPS,
   DEFAULT_WORK_SIZES,
   Expense,
+  FramingSteps,
   QuotaMap,
   ShippingHop,
   ShippingHopDraft,
@@ -429,6 +430,9 @@ export async function fetchCurrentUserRole(userId?: string): Promise<UserRole> {
     if (!error && data?.role === "owner") {
       return "owner";
     }
+    if (!error && data?.role === "employee") {
+      return "employee";
+    }
   } catch {
     // Default to viewer
   }
@@ -525,7 +529,7 @@ export async function fetchTasksByMonth(
 }> {
   const client = getSupabaseClient();
   if (client) {
-    if (role === "viewer") {
+    if (role !== "owner") {
       const { data, error } = await client
         .from("viewer_tasks")
         .select("*")
@@ -748,6 +752,82 @@ export async function updateTask(
   return updatedTask;
 }
 
+export async function employeeMoveTaskStatus(
+  taskId: string,
+  newStatus: TaskStatus
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client.rpc("employee_move_task_status", {
+      p_task_id: taskId,
+      p_new_status: newStatus,
+    });
+    if (error) {
+      throw new Error(error.message || "ไม่สามารถอัปเดตสถานะงานได้");
+    }
+    return;
+  }
+
+  const allLocal = loadLocalTasks();
+  let found = false;
+  const nextTasks = allLocal.map((t) => {
+    if (t.id === taskId) {
+      found = true;
+      return {
+        ...t,
+        status: newStatus,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    return t;
+  });
+  if (!found) {
+    throw new Error("Task not found");
+  }
+  saveLocalTasks(nextTasks);
+  await recordTaskStatusTransition(taskId, newStatus);
+}
+
+export async function employeeUpdateFramingSteps(
+  taskId: string,
+  framingSteps: FramingSteps
+): Promise<void> {
+  const sanitized: FramingSteps = {
+    attach_frame: Boolean(framingSteps.attach_frame),
+    make_flowers: Boolean(framingSteps.make_flowers),
+    make_backdrop: Boolean(framingSteps.make_backdrop),
+  };
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client.rpc("employee_update_framing_steps", {
+      p_task_id: taskId,
+      p_framing_steps: sanitized,
+    });
+    if (error) {
+      throw new Error(error.message || "ไม่สามารถอัปเดตขั้นตอนย่อยได้");
+    }
+    return;
+  }
+
+  const allLocal = loadLocalTasks();
+  let found = false;
+  const nextTasks = allLocal.map((t) => {
+    if (t.id === taskId) {
+      found = true;
+      return {
+        ...t,
+        framing_steps: sanitized,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    return t;
+  });
+  if (!found) {
+    throw new Error("Task not found");
+  }
+  saveLocalTasks(nextTasks);
+}
+
 export async function deleteTask(id: string): Promise<void> {
   const client = getSupabaseClient();
 
@@ -781,7 +861,7 @@ export function saveLocalShippingHops(hops: ShippingHop[]): void {
 export async function fetchAllShippingHops(
   role: UserRole = "owner"
 ): Promise<ShippingHop[]> {
-  if (role === "viewer") return [];
+  if (role !== "owner") return [];
   const client = getSupabaseClient();
   if (client) {
     const { data, error } = await client

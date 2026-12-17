@@ -230,7 +230,7 @@ export interface ShippingHopDraft {
   shipped_at: string;
 }
 
-export type UserRole = "owner" | "viewer";
+export type UserRole = "owner" | "employee" | "viewer";
 
 export interface TaskStatusHistory {
   id: string;

@@ -41,6 +41,8 @@ import {
   createTask,
   deleteExpense,
   deleteTask,
+  employeeMoveTaskStatus,
+  employeeUpdateFramingSteps,
   fetchAllExpenses,
   fetchAllShippingHops,
   fetchAllStatusHistory,
@@ -494,6 +496,18 @@ export default function KanbanBoard() {
   const [authBusy, setAuthBusy] = useState<boolean>(false);
 
   const isOwner = authRole === "owner";
+  const isEmployee = authRole === "employee";
+  const canOperateProduction = isOwner || isEmployee;
+  const roleBadgeLabel = isOwner
+    ? "Owner"
+    : isEmployee
+    ? "พนักงาน (Employee)"
+    : "Viewer";
+  const roleBadgeClass = isOwner
+    ? "bg-[#ca5151]/15 text-[#ca5151]"
+    : isEmployee
+    ? "bg-[#cc8867]/20 text-[#9c5a14]"
+    : "bg-[#789ea5]/20 text-[#4a6b72]";
 
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthStr);
   const [viewMode, setViewMode] = useState<"board" | "dashboard">("board");
@@ -1588,9 +1602,40 @@ export default function KanbanBoard() {
     alsoMarkPaid = false,
     alsoMarkShippingPaid = false
   ) => {
-    if (movingTaskIdsRef.current.has(taskId)) return;
+    if (!canOperateProduction || movingTaskIdsRef.current.has(taskId)) return;
     const target = tasks.find((t) => t.id === taskId);
     if (!target) return;
+
+    if (!isOwner) {
+      if (
+        !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
+        !VIEWER_VISIBLE_STATUSES.includes(newStatus)
+      ) {
+        return;
+      }
+      movingTaskIdsRef.current.add(taskId);
+      setTasks((prev) =>
+        dedupeTasksById(
+          prev.map((t) =>
+            t.id === taskId
+              ? { ...t, status: newStatus, updated_at: new Date().toISOString() }
+              : t
+          )
+        )
+      );
+      try {
+        await employeeMoveTaskStatus(taskId, newStatus);
+        fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
+      } catch (err: unknown) {
+        await loadBoard(selectedMonth);
+        setBannerError(
+          err instanceof Error ? err.message : "อัปเดตสถานะไม่สำเร็จ"
+        );
+      } finally {
+        movingTaskIdsRef.current.delete(taskId);
+      }
+      return;
+    }
 
     const updatedMonth =
       newStatus === "delivered" && target.month < selectedMonth
@@ -1650,9 +1695,20 @@ export default function KanbanBoard() {
   };
 
   const handleStatusChange = async (taskId: string, newStatus: TaskStatus) => {
-    if (!isOwner) return;
+    if (!canOperateProduction) return;
     const target = tasks.find((t) => t.id === taskId);
     if (!target || target.status === newStatus) return;
+
+    if (!isOwner) {
+      if (
+        !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
+        !VIEWER_VISIBLE_STATUSES.includes(newStatus)
+      ) {
+        return;
+      }
+      await commitStatusChange(taskId, newStatus, false, false);
+      return;
+    }
 
     const hasUnpaidWork = getRemainingBalance(target) > 0;
     const custShipCost = getTaskCustomerShippingCost(target.id);
@@ -1718,7 +1774,7 @@ export default function KanbanBoard() {
     task: Task,
     stepKey: keyof FramingSteps
   ) => {
-    if (!isOwner) return;
+    if (!canOperateProduction || task.status !== "framing") return;
     const currentSteps: FramingSteps = {
       ...DEFAULT_FRAMING_STEPS,
       ...(task.framing_steps || {}),
@@ -1732,11 +1788,20 @@ export default function KanbanBoard() {
         t.id === task.id ? { ...t, framing_steps: nextSteps } : t
       )
     );
-    syncAllTasksPatch(task.id, { framing_steps: nextSteps });
+    if (isOwner) {
+      syncAllTasksPatch(task.id, { framing_steps: nextSteps });
+    }
     try {
-      await updateTask(task.id, { framing_steps: nextSteps });
-    } catch {
+      if (isOwner) {
+        await updateTask(task.id, { framing_steps: nextSteps });
+      } else {
+        await employeeUpdateFramingSteps(task.id, nextSteps);
+      }
+    } catch (err: unknown) {
       await loadBoard(selectedMonth);
+      setBannerError(
+        err instanceof Error ? err.message : "อัปเดตขั้นตอนย่อยไม่สำเร็จ"
+      );
     }
   };
 
@@ -1793,9 +1858,39 @@ export default function KanbanBoard() {
     _targetTaskId: string | null = null,
     _placement: "before" | "after" = "after"
   ) => {
-    if (!isOwner || movingTaskIdsRef.current.has(taskId)) return;
+    if (!canOperateProduction || movingTaskIdsRef.current.has(taskId)) return;
     const draggedTask = tasks.find((t) => t.id === taskId);
     if (!draggedTask || draggedTask.status === targetStatus) return;
+
+    if (!isOwner) {
+      if (
+        !VIEWER_VISIBLE_STATUSES.includes(draggedTask.status) ||
+        !VIEWER_VISIBLE_STATUSES.includes(targetStatus)
+      ) {
+        return;
+      }
+      const movedTask: Task = {
+        ...draggedTask,
+        status: targetStatus,
+        updated_at: new Date().toISOString(),
+      };
+      movingTaskIdsRef.current.add(taskId);
+      setTasks((prev) =>
+        dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
+      );
+      try {
+        await employeeMoveTaskStatus(taskId, targetStatus);
+        fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
+      } catch (err: unknown) {
+        await loadBoard(selectedMonth);
+        setBannerError(
+          err instanceof Error ? err.message : "อัปเดตสถานะไม่สำเร็จ"
+        );
+      } finally {
+        movingTaskIdsRef.current.delete(taskId);
+      }
+      return;
+    }
 
     if (targetStatus === "delivered") {
       const hasUnpaidWork = getRemainingBalance(draggedTask) > 0;
@@ -2046,13 +2141,9 @@ export default function KanbanBoard() {
             {/* Mobile & iPad Role + SignOut */}
             <div className="flex xl:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
               <span
-                className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
-                  isOwner
-                    ? "bg-[#ca5151]/15 text-[#ca5151]"
-                    : "bg-[#789ea5]/20 text-[#4a6b72]"
-                }`}
+                className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${roleBadgeClass}`}
               >
-                {isOwner ? "Owner" : "Viewer"}
+                {roleBadgeLabel}
               </span>
               <span className="text-xs text-[#77585e]/80 max-w-[150px] truncate hidden sm:inline">
                 {authUser.email}
@@ -2161,13 +2252,9 @@ export default function KanbanBoard() {
             {/* Desktop Role + Email + SignOut */}
             <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#fdf7f2] border border-[#f9e1d3] text-xs shrink-0">
               <span
-                className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${
-                  isOwner
-                    ? "bg-[#ca5151]/15 text-[#ca5151]"
-                    : "bg-[#789ea5]/20 text-[#4a6b72]"
-                }`}
+                className={`font-bold px-2 py-0.5 rounded-md whitespace-nowrap ${roleBadgeClass}`}
               >
-                {isOwner ? "Owner" : "Viewer"}
+                {roleBadgeLabel}
               </span>
               <span className="text-xs text-[#77585e]/80 max-w-[140px] truncate">
                 {authUser.email}
@@ -2958,7 +3045,7 @@ export default function KanbanBoard() {
               <div
                 key={col.id}
                 onDragOver={(e) => {
-                  if (!isOwner) return;
+                  if (!canOperateProduction) return;
                   onDragOver(e, col.id);
                 }}
                 onDragLeave={() => {
@@ -2966,7 +3053,7 @@ export default function KanbanBoard() {
                   setDragOverTarget(null);
                 }}
                 onDrop={(e) => {
-                  if (!isOwner) return;
+                  if (!canOperateProduction) return;
                   onDrop(e, col.id);
                 }}
                 className={`snap-start shrink-0 min-w-0 ${
@@ -3123,9 +3210,9 @@ export default function KanbanBoard() {
                             <div className="h-1.5 rounded-full bg-[#ca5151] shadow-sm transition-all" />
                           )}
                           <div
-                            draggable={isOwner}
+                            draggable={canOperateProduction}
                             onDragStart={(e) => {
-                              if (!isOwner) return;
+                              if (!canOperateProduction) return;
                               onDragStart(e, task.id);
                             }}
                             onDragEnd={() => {
@@ -3135,7 +3222,7 @@ export default function KanbanBoard() {
                             }}
                             onDragOver={(e) => {
                               if (
-                                !isOwner ||
+                                !canOperateProduction ||
                                 !draggedTaskId ||
                                 draggedTaskId === task.id
                               )
@@ -3158,7 +3245,7 @@ export default function KanbanBoard() {
                               );
                             }}
                             onDrop={(e) => {
-                              if (!isOwner) return;
+                              if (!canOperateProduction) return;
                               e.preventDefault();
                               e.stopPropagation();
                               const id =
@@ -3184,7 +3271,7 @@ export default function KanbanBoard() {
                             className={`rounded-2xl border p-3 shadow-sm transition space-y-2.5 min-w-0 overflow-hidden ${
                               draggedTaskId === task.id ? "opacity-45" : ""
                             } ${
-                              isOwner
+                              canOperateProduction
                                 ? "hover:shadow-md cursor-grab active:cursor-grabbing"
                                 : ""
                             } ${
@@ -3377,7 +3464,7 @@ export default function KanbanBoard() {
                                           ? "bg-[#6b9078] text-white border-[#557560]"
                                           : "bg-white text-[#77585e] border-[#cc8867]/40"
                                       }`;
-                                      if (!isOwner) {
+                                      if (!canOperateProduction) {
                                         return (
                                           <div
                                             key={item.key}
@@ -3720,33 +3807,47 @@ export default function KanbanBoard() {
                             );
                             return (
                               <div className="flex items-center justify-between gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => openEditModal(task)}
-                                  title="คลิกเพื่อดูประวัติเวลาทุกเลน"
-                                  className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
-                                    isDeliveredPaidStopped
-                                      ? "bg-[#6b9078]/12 text-[#4c6b57] border-[#6b9078]/35"
+                                {isOwner ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(task)}
+                                    title="คลิกเพื่อดูประวัติเวลาทุกเลน"
+                                    className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border transition ${
+                                      isDeliveredPaidStopped
+                                        ? "bg-[#6b9078]/12 text-[#4c6b57] border-[#6b9078]/35"
+                                        : task.status === "delivered" &&
+                                          isDeliveredButUnpaid
+                                        ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                        : isStaleInLane
+                                        ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                        : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3] hover:border-[#cc8867]"
+                                    }`}
+                                  >
+                                    {isDeliveredPaidStopped
+                                      ? stoppedAt
+                                        ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
+                                        : "จ่ายครบแล้ว (หยุดจับเวลา)"
                                       : task.status === "delivered" &&
                                         isDeliveredButUnpaid
-                                      ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                      ? `รอเก็บเงิน ${durText}`
                                       : isStaleInLane
-                                      ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
-                                      : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3] hover:border-[#cc8867]"
-                                  }`}
-                                >
-                                  {isDeliveredPaidStopped
-                                    ? stoppedAt
-                                      ? `จ่ายครบแล้ว (หยุดที่ ${durText})`
-                                      : "จ่ายครบแล้ว (หยุดจับเวลา)"
-                                    : task.status === "delivered" &&
-                                      isDeliveredButUnpaid
-                                    ? `รอเก็บเงิน ${durText}`
-                                    : isStaleInLane
-                                    ? `ค้างเลนนี้ ${durText}`
-                                    : `ในเลนนี้ ${durText}`}
-                                </button>
-                                {taskHistory.length > 1 && (
+                                      ? `ค้างเลนนี้ ${durText}`
+                                      : `ในเลนนี้ ${durText}`}
+                                  </button>
+                                ) : (
+                                  <span
+                                    className={`inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                                      isStaleInLane
+                                        ? "bg-[#ffd590]/60 text-[#ca5151] border-[#cc8867]"
+                                        : "bg-[#fdf7f2] text-[#77585e]/85 border-[#f9e1d3]"
+                                    }`}
+                                  >
+                                    {isStaleInLane
+                                      ? `ค้างเลนนี้ ${durText}`
+                                      : `ในเลนนี้ ${durText}`}
+                                  </span>
+                                )}
+                                {isOwner && taskHistory.length > 1 && (
                                   <button
                                     type="button"
                                     onClick={() => openEditModal(task)}
@@ -3777,7 +3878,7 @@ export default function KanbanBoard() {
                               </span>
                             </div>
 
-                            {isOwner ? (
+                            {canOperateProduction ? (
                               <select
                                 value={task.status}
                                 onChange={(e) =>
@@ -3788,7 +3889,7 @@ export default function KanbanBoard() {
                                 }
                                 className="w-full card-status-select bg-[#f9e1d3]/55 border border-[#cc8867]/45 text-[#77585e] font-semibold rounded-xl py-1.5 text-xs focus:outline-none focus:border-[#ca5151]"
                               >
-                                {COLUMNS.map((c) => (
+                                {availableColumns.map((c) => (
                                   <option
                                     key={c.id}
                                     value={c.id}
