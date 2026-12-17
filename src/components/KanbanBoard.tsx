@@ -23,6 +23,7 @@ import {
   FRAMING_STEP_ITEMS,
   FramingSteps,
   IMAGE_TYPE_OPTIONS,
+  ManagedUserRole,
   ORDER_CHANNEL_OPTIONS,
   PaymentStatus,
   QuotaMap,
@@ -48,6 +49,7 @@ import {
   fetchAllStatusHistory,
   fetchAllTasks,
   fetchCurrentUserRole,
+  fetchManagedUsers,
   fetchPastDeliveredTasks,
   fetchQuotas,
   fetchTasksByMonth,
@@ -57,6 +59,7 @@ import {
   recordTaskStatusTransition,
   reopenDeliveredTimer,
   replaceTaskShippingHops,
+  setManagedUserRole,
   signInWithEmailPassword,
   signInWithGoogleOAuth,
   signOutUser,
@@ -561,6 +564,13 @@ export default function KanbanBoard() {
     null
   );
   const [isBatchShippingOpen, setIsBatchShippingOpen] = useState<boolean>(false);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState<boolean>(false);
+  const [managedUsers, setManagedUsers] = useState<ManagedUserRole[]>([]);
+  const [loadingManagedUsers, setLoadingManagedUsers] = useState<boolean>(false);
+  const [updatingRoleUserId, setUpdatingRoleUserId] = useState<string | null>(
+    null
+  );
+  const [roleModalError, setRoleModalError] = useState<string>("");
 
   // Task Modal state
   const [isTaskModalOpen, setIsTaskModalOpen] = useState<boolean>(false);
@@ -806,8 +816,61 @@ export default function KanbanBoard() {
     refreshOverviewData(authRole);
   }, [viewMode, authUser, authRole]);
 
+  const loadManagedUsers = async () => {
+    if (!isOwner) return;
+    setLoadingManagedUsers(true);
+    setRoleModalError("");
+    try {
+      const list = await fetchManagedUsers();
+      setManagedUsers(list);
+    } catch (err: unknown) {
+      setRoleModalError(
+        err instanceof Error ? err.message : "ไม่สามารถโหลดรายชื่อผู้ใช้ได้"
+      );
+    } finally {
+      setLoadingManagedUsers(false);
+    }
+  };
+
+  const openRoleModal = () => {
+    if (!isOwner) return;
+    setIsRoleModalOpen(true);
+    void loadManagedUsers();
+  };
+
+  const handleChangeUserRole = async (
+    user: ManagedUserRole,
+    nextRole: "employee" | "viewer"
+  ) => {
+    if (!isOwner || updatingRoleUserId || user.role === nextRole) return;
+    setUpdatingRoleUserId(user.user_id);
+    setRoleModalError("");
+    try {
+      await setManagedUserRole(user.user_id, nextRole);
+      setManagedUsers((prev) =>
+        prev
+          .map((u) =>
+            u.user_id === user.user_id ? { ...u, role: nextRole } : u
+          )
+          .sort((a, b) => {
+            if (a.role !== b.role) return a.role === "employee" ? -1 : 1;
+            return (a.email || "").localeCompare(b.email || "");
+          })
+      );
+    } catch (err: unknown) {
+      setRoleModalError(
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตสิทธิ์ผู้ใช้ได้"
+      );
+    } finally {
+      setUpdatingRoleUserId(null);
+    }
+  };
+
   const hasOpenModal =
-    isTaskModalOpen || isBatchShippingOpen || Boolean(pendingDeliveryTask);
+    isTaskModalOpen ||
+    isBatchShippingOpen ||
+    isRoleModalOpen ||
+    Boolean(pendingDeliveryTask);
 
   useEffect(() => {
     if (!hasOpenModal || typeof window === "undefined") return;
@@ -2889,7 +2952,16 @@ export default function KanbanBoard() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {isOwner && (
+              <button
+                type="button"
+                onClick={openRoleModal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#cc8867] hover:bg-[#b57453] text-white shadow-sm transition whitespace-nowrap"
+              >
+                <span>จัดการสิทธิ์ผู้ใช้</span>
+              </button>
+            )}
             {isOwner && (
               <button
                 type="button"
@@ -5000,6 +5072,143 @@ export default function KanbanBoard() {
         allShippingHops={allShippingHops}
         onSave={handleSaveBatchShipping}
       />
+
+      {/* Owner Role Management Modal */}
+      {isOwner && isRoleModalOpen && (
+        <div className="fixed inset-0 z-50 h-[100dvh] bg-[#4a3539]/55 backdrop-blur-sm flex items-end sm:items-center justify-center pt-[max(3.5rem,env(safe-area-inset-top))] px-0 pb-0 sm:px-4 sm:pt-[max(2.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:p-4 overflow-hidden touch-none overscroll-none">
+          <div className="bg-white border-2 border-[#f9e1d3] rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl max-h-full sm:max-h-[85dvh] lg:max-h-[90dvh] flex flex-col overflow-hidden touch-auto">
+            <div className="p-4 border-b border-[#f9e1d3] flex items-start justify-between gap-3 bg-[#fdf7f2] shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-bold text-[#77585e]">
+                  จัดการสิทธิ์ผู้ใช้
+                </h2>
+                <p className="text-xs text-[#77585e]/75 mt-0.5">
+                  เลือกเปลี่ยนบทบาทระหว่าง Viewer (ดูอย่างเดียว) และ Employee (ย้ายเลนผลิตและติ๊กขั้นตอนทำกรอบ)
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void loadManagedUsers()}
+                  disabled={loadingManagedUsers}
+                  title="รีเฟรชรายชื่อ"
+                  className="p-1.5 rounded-lg bg-white border border-[#f9e1d3] text-[#77585e] hover:border-[#cc8867] disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-4 h-4 ${
+                      loadingManagedUsers ? "animate-spin" : ""
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsRoleModalOpen(false)}
+                  className="p-1.5 rounded-lg text-[#77585e]/70 hover:text-[#ca5151]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="px-4 py-2.5 bg-[#fdf7f2]/60 border-b border-[#f9e1d3] flex items-center justify-between gap-2 text-xs shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2 py-0.5 rounded-md font-bold bg-[#cc8867]/20 text-[#9c5a14]">
+                  Employee:{" "}
+                  {managedUsers.filter((u) => u.role === "employee").length} คน
+                </span>
+                <span className="px-2 py-0.5 rounded-md font-bold bg-[#789ea5]/20 text-[#4a6b72]">
+                  Viewer:{" "}
+                  {managedUsers.filter((u) => u.role === "viewer").length} คน
+                </span>
+              </div>
+              <span className="text-[11px] text-[#77585e]/70">
+                ทั้งหมด {managedUsers.length} บัญชี
+              </span>
+            </div>
+
+            <div className="p-4 space-y-2.5 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              {roleModalError && (
+                <div className="p-3 rounded-xl bg-[#ffc0b8]/35 border border-[#ca5151]/40 text-xs text-[#ca5151] font-semibold">
+                  {roleModalError}
+                </div>
+              )}
+
+              {loadingManagedUsers && managedUsers.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#77585e]/70">
+                  กำลังโหลดรายชื่อผู้ใช้...
+                </div>
+              ) : managedUsers.length === 0 ? (
+                <div className="py-8 text-center text-xs text-[#77585e]/70 bg-[#fdf7f2] rounded-xl border border-dashed border-[#cc8867]/40">
+                  ไม่พบบัญชี Viewer หรือ Employee
+                </div>
+              ) : (
+                managedUsers.map((u) => {
+                  const isUpdating = updatingRoleUserId === u.user_id;
+                  const isEmp = u.role === "employee";
+                  return (
+                    <div
+                      key={u.user_id}
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border border-[#f9e1d3] bg-[#fdf7f2]/55"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-bold text-[#4a3539] break-all">
+                          {u.email || u.user_id}
+                        </p>
+                        <span
+                          className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                            isEmp
+                              ? "bg-[#cc8867]/20 text-[#9c5a14]"
+                              : "bg-[#789ea5]/20 text-[#4a6b72]"
+                          }`}
+                        >
+                          {isEmp
+                            ? "พนักงาน (Employee)"
+                            : "ดูอย่างเดียว (Viewer)"}
+                        </span>
+                      </div>
+
+                      <div className="shrink-0">
+                        {isEmp ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(updatingRoleUserId)}
+                            onClick={() => handleChangeUserRole(u, "viewer")}
+                            className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-bold border border-[#789ea5]/60 bg-white text-[#4a6b72] hover:bg-[#789ea5]/15 disabled:opacity-50 transition"
+                          >
+                            {isUpdating ? "กำลังบันทึก..." : "ลดขั้นเป็น Viewer"}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={Boolean(updatingRoleUserId)}
+                            onClick={() => handleChangeUserRole(u, "employee")}
+                            className="w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-bold bg-[#cc8867] hover:bg-[#b57453] text-white shadow-sm disabled:opacity-50 transition"
+                          >
+                            {isUpdating ? "กำลังบันทึก..." : "ตั้งเป็น Employee"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="p-4 border-t border-[#f9e1d3] bg-[#fdf7f2] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <p className="text-[11px] text-[#77585e]/75">
+                หลังเปลี่ยนสิทธิ์ ผู้ใช้คนนั้นจะได้รับสิทธิ์ใหม่ทันทีเมื่อรีเฟรชหน้าเว็บ
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsRoleModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[#77585e] hover:bg-[#5f454a] text-white shrink-0"
+              >
+                ปิดหน้าต่าง
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

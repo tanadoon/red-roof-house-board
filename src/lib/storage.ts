@@ -6,6 +6,7 @@ import {
   DEFAULT_WORK_SIZES,
   Expense,
   FramingSteps,
+  ManagedUserRole,
   QuotaMap,
   ShippingHop,
   ShippingHopDraft,
@@ -437,6 +438,39 @@ export async function fetchCurrentUserRole(userId?: string): Promise<UserRole> {
     // Default to viewer
   }
   return "viewer";
+}
+
+export async function fetchManagedUsers(): Promise<ManagedUserRole[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client.rpc("owner_list_managed_users");
+  if (error) {
+    throw new Error(error.message || "ไม่สามารถโหลดรายชื่อผู้ใช้ได้");
+  }
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((row: Partial<ManagedUserRole>) => ({
+    user_id: String(row.user_id || ""),
+    email: String(row.email || ""),
+    role: row.role === "employee" ? "employee" : "viewer",
+    created_at: row.created_at,
+  }));
+}
+
+export async function setManagedUserRole(
+  targetUserId: string,
+  newRole: "employee" | "viewer"
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("ฟีเจอร์จัดการสิทธิ์ผู้ใช้ใช้งานได้เมื่อเชื่อมต่อ Supabase เท่านั้น");
+  }
+  const { error } = await client.rpc("owner_set_user_role", {
+    p_target_user_id: targetUserId,
+    p_new_role: newRole,
+  });
+  if (error) {
+    throw new Error(error.message || "ไม่สามารถอัปเดตสิทธิ์ผู้ใช้ได้");
+  }
 }
 
 export async function signInWithEmailPassword(email: string, password: string) {

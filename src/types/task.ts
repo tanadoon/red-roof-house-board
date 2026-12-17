@@ -232,6 +232,13 @@ export interface ShippingHopDraft {
 
 export type UserRole = "owner" | "employee" | "viewer";
 
+export interface ManagedUserRole {
+  user_id: string;
+  email: string;
+  role: "employee" | "viewer";
+  created_at?: string;
+}
+
 export interface TaskStatusHistory {
   id: string;
   task_id: string;

@@ -175,3 +175,97 @@ grant execute on function public.employee_move_task_status(uuid, text) to authen
 
 revoke all on function public.employee_update_framing_steps(uuid, jsonb) from public, anon;
 grant execute on function public.employee_update_framing_steps(uuid, jsonb) to authenticated;
+
+-- Owner-only role management RPCs (viewer <-> employee)
+create or replace function public.owner_list_managed_users()
+returns table(
+  user_id uuid,
+  email text,
+  role text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_caller_role text;
+begin
+  select ur.role into v_caller_role
+  from public.user_roles ur
+  where ur.user_id = auth.uid();
+
+  if v_caller_role is distinct from 'owner' then
+    raise exception 'forbidden: only owner can list users';
+  end if;
+
+  return query
+  select
+    u.id as user_id,
+    coalesce(nullif(ur.email, ''), u.email::text, '') as email,
+    coalesce(ur.role, 'viewer')::text as role,
+    coalesce(ur.created_at, u.created_at) as created_at
+  from auth.users u
+  left join public.user_roles ur on ur.user_id = u.id
+  where coalesce(ur.role, 'viewer') in ('viewer', 'employee')
+  order by
+    case when coalesce(ur.role, 'viewer') = 'employee' then 0 else 1 end,
+    coalesce(nullif(ur.email, ''), u.email::text, '') asc;
+end;
+$$;
+
+create or replace function public.owner_set_user_role(
+  p_target_user_id uuid,
+  p_new_role text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_caller_role text;
+  v_existing_role text;
+  v_email text;
+begin
+  select ur.role into v_caller_role
+  from public.user_roles ur
+  where ur.user_id = auth.uid();
+
+  if v_caller_role is distinct from 'owner' then
+    raise exception 'forbidden: only owner can manage roles';
+  end if;
+
+  if p_new_role is null or p_new_role not in ('employee', 'viewer') then
+    raise exception 'invalid_role: allowed roles are employee or viewer';
+  end if;
+
+  select ur.role into v_existing_role
+  from public.user_roles ur
+  where ur.user_id = p_target_user_id;
+
+  if v_existing_role = 'owner' then
+    raise exception 'forbidden: cannot change owner role';
+  end if;
+
+  select u.email::text into v_email
+  from auth.users u
+  where u.id = p_target_user_id;
+
+  if not found then
+    raise exception 'user_not_found';
+  end if;
+
+  insert into public.user_roles (user_id, email, role)
+  values (p_target_user_id, coalesce(v_email, ''), p_new_role)
+  on conflict (user_id) do update
+  set role = excluded.role,
+      email = coalesce(nullif(excluded.email, ''), public.user_roles.email);
+end;
+$$;
+
+revoke all on function public.owner_list_managed_users() from public, anon;
+grant execute on function public.owner_list_managed_users() to authenticated;
+
+revoke all on function public.owner_set_user_role(uuid, text) from public, anon;
+grant execute on function public.owner_set_user_role(uuid, text) to authenticated;
