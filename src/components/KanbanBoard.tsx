@@ -2869,9 +2869,9 @@ export default function KanbanBoard() {
         </div>
 
         {/* Search & Filter Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white/90 border border-[#f9e1d3] rounded-2xl p-3 shadow-sm">
-          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-            <div className="relative flex-1 min-w-[160px] w-full sm:w-auto max-w-sm">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 bg-white/90 border border-[#f9e1d3] rounded-2xl p-3 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:flex-1 min-w-0">
+            <div className="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-sm">
               <Search className="w-4 h-4 text-[#77585e]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -2882,17 +2882,19 @@ export default function KanbanBoard() {
               />
             </div>
 
-            <div className="flex items-center gap-1.5 bg-[#789ea5]/15 border border-[#789ea5]/40 rounded-xl px-2.5 py-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#789ea5]" />
-              <span className="text-xs text-[#77585e] font-medium">
-                ขนาดงาน:
-              </span>
+            <div className="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto min-w-0 bg-[#789ea5]/15 border border-[#789ea5]/40 rounded-xl px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Layers className="w-3.5 h-3.5 text-[#789ea5] shrink-0" />
+                <span className="text-xs text-[#77585e] font-medium whitespace-nowrap">
+                  ขนาดงาน:
+                </span>
+              </div>
               <select
                 value={sizeFilter}
                 onChange={(e) =>
                   setSizeFilter(e.target.value as WorkSize | "all")
                 }
-                className="bg-transparent text-xs font-bold text-[#77585e] focus:outline-none"
+                className="bg-transparent text-xs font-bold text-[#77585e] focus:outline-none min-w-0 flex-1 sm:flex-initial text-right sm:text-left"
               >
                 <option value="all" className="bg-white">
                   ทั้งหมด
@@ -2906,8 +2908,8 @@ export default function KanbanBoard() {
             </div>
 
             {isOwner && (
-              <div className="flex items-center gap-1.5 bg-[#ffd590]/45 border border-[#cc8867]/50 rounded-xl px-2.5 py-1.5">
-                <span className="text-xs text-[#77585e] font-medium">
+              <div className="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto min-w-0 bg-[#ffd590]/45 border border-[#cc8867]/50 rounded-xl px-2.5 py-1.5">
+                <span className="text-xs text-[#77585e] font-medium whitespace-nowrap shrink-0">
                   การชำระเงิน:
                 </span>
                 <select
@@ -2917,7 +2919,7 @@ export default function KanbanBoard() {
                       e.target.value as "all" | "paid_all" | "unpaid_any"
                     )
                   }
-                  className="bg-transparent text-xs font-bold text-[#77585e] focus:outline-none"
+                  className="bg-transparent text-xs font-bold text-[#77585e] focus:outline-none min-w-0 flex-1 sm:flex-initial text-right sm:text-left"
                 >
                   <option value="all" className="bg-white">
                     ทั้งหมด
@@ -2945,19 +2947,19 @@ export default function KanbanBoard() {
                   setOnlyNearDue(false);
                   setOnlyOverdue(false);
                 }}
-                className="text-xs text-[#ca5151] hover:text-[#77585e] underline px-2 font-semibold"
+                className="text-xs text-[#ca5151] hover:text-[#77585e] underline px-2 font-semibold self-start sm:self-center"
               >
                 ล้างตัวกรอง
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto shrink-0">
             {isOwner && (
               <button
                 type="button"
                 onClick={openRoleModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#cc8867] hover:bg-[#b57453] text-white shadow-sm transition whitespace-nowrap"
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#cc8867] hover:bg-[#b57453] text-white shadow-sm transition whitespace-nowrap"
               >
                 <span>จัดการสิทธิ์ผู้ใช้</span>
               </button>
@@ -2966,14 +2968,14 @@ export default function KanbanBoard() {
               <button
                 type="button"
                 onClick={() => setIsBatchShippingOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#789ea5] hover:bg-[#61838a] text-white shadow-sm transition whitespace-nowrap"
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#789ea5] hover:bg-[#61838a] text-white shadow-sm transition whitespace-nowrap"
               >
                 <span>📦 ส่งของพร้อมกัน</span>
               </button>
             )}
             <button
               onClick={() => loadBoard(selectedMonth)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#77585e] bg-[#f9e1d3]/60 hover:bg-[#f9e1d3] transition whitespace-nowrap"
+              className="flex-1 sm:flex-none justify-center inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#77585e] bg-[#f9e1d3]/60 hover:bg-[#f9e1d3] transition whitespace-nowrap"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
