@@ -532,28 +532,38 @@ export async function fetchTasksByMonth(
         .order("created_at", { ascending: true });
 
       if (!error && data) {
-        const sanitized = (data as Partial<Task>[]).map((row) => ({
-          id: row.id || "",
-          title: row.title || "",
-          customer_name: row.customer_name || "",
-          customer_phone: "",
-          customer_email: "",
-          shipping_address: "",
-          description: row.description || "",
-          status: row.status || "todo",
-          work_size: row.work_size || "A4",
-          agreed_price: 0,
-          payment_status: "unpaid_deposit" as const,
-          deposit_amount: 0,
-          shipping_paid: false,
-          month: row.month || month,
-          original_month: row.original_month || row.month || month,
-          due_date: row.due_date || null,
-          delivery_date: row.delivery_date || null,
-          position: row.position ?? 0,
-          created_at: row.created_at || "",
-          updated_at: row.updated_at || "",
-        }));
+        const viewerAllowedStatuses = new Set<string>([
+          "cutting",
+          "framing",
+          "backdrop",
+          "ready_to_ship",
+        ]);
+        const sanitized = (data as Partial<Task>[])
+          .filter((row) => viewerAllowedStatuses.has(row.status || ""))
+          .map((row) => ({
+            id: row.id || "",
+            title: row.title || "",
+            customer_name: row.customer_name || "",
+            customer_phone: "",
+            customer_email: "",
+            shipping_address: "",
+            description: row.description || "",
+            status: row.status || "cutting",
+            work_size: row.work_size || "A4",
+            frame_type: row.frame_type || "",
+            image_type: row.image_type || "",
+            agreed_price: 0,
+            payment_status: "unpaid_deposit" as const,
+            deposit_amount: 0,
+            shipping_paid: false,
+            month: row.month || month,
+            original_month: row.original_month || row.month || month,
+            due_date: row.due_date || null,
+            delivery_date: row.delivery_date || null,
+            position: row.position ?? 0,
+            created_at: row.created_at || "",
+            updated_at: row.updated_at || "",
+          }));
         return { tasks: sanitized, mode: "supabase" };
       }
       return {

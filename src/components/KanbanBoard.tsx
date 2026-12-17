@@ -131,6 +131,13 @@ const COLUMNS: {
   },
 ];
 
+const VIEWER_VISIBLE_STATUSES: TaskStatus[] = [
+  "cutting",
+  "framing",
+  "backdrop",
+  "ready_to_ship",
+];
+
 const SIZE_BADGE_STYLES: Record<WorkSize, string> = {
   A2: "bg-[#ca5151] text-white border-[#b03e3e]",
   A3: "bg-[#789ea5] text-white border-[#60848b]",
@@ -504,6 +511,7 @@ export default function KanbanBoard() {
 
   // Mobile/Tablet active column tab
   const [mobileStageTab, setMobileStageTab] = useState<TaskStatus | "all">("all");
+  const boardScrollRef = useRef<HTMLDivElement | null>(null);
   const [collapsedDateGroups, setCollapsedDateGroups] = useState<
     Record<string, boolean>
   >({});
@@ -831,6 +839,9 @@ export default function KanbanBoard() {
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
+      if (!isOwner && !VIEWER_VISIBLE_STATUSES.includes(task.status)) {
+        return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = task.title.toLowerCase().includes(q);
@@ -887,6 +898,7 @@ export default function KanbanBoard() {
     });
   }, [
     tasks,
+    isOwner,
     allShippingHops,
     allStatusHistory,
     searchQuery,
@@ -898,13 +910,16 @@ export default function KanbanBoard() {
 
   // Monthly statistics & financial summary
   const stats = useMemo(() => {
-    const total = tasks.length;
-    const done = tasks.filter((t) => t.status === "delivered").length;
-    const inProgress = tasks.filter((t) => t.status !== "delivered").length;
-    const overdue = tasks.filter(
+    const scopedTasks = isOwner
+      ? tasks
+      : tasks.filter((t) => VIEWER_VISIBLE_STATUSES.includes(t.status));
+    const total = scopedTasks.length;
+    const done = scopedTasks.filter((t) => t.status === "delivered").length;
+    const inProgress = scopedTasks.filter((t) => t.status !== "delivered").length;
+    const overdue = scopedTasks.filter(
       (t) => t.status !== "delivered" && isTaskOverdue(t, allStatusHistory)
     ).length;
-    const nearDueTasks = tasks.filter(
+    const nearDueTasks = scopedTasks.filter(
       (t) => isNearDue(t) && !isTaskOverdue(t, allStatusHistory)
     );
     const nearDue = nearDueTasks.length;
@@ -953,7 +968,7 @@ export default function KanbanBoard() {
       totalRemainingToCollect,
       deliveredUnpaidCount,
     };
-  }, [tasks, allShippingHops, allStatusHistory]);
+  }, [tasks, isOwner, allShippingHops, allStatusHistory]);
 
   const pastDeliveredUnpaid = useMemo(() => {
     if (!isOwner) {
@@ -1803,10 +1818,25 @@ export default function KanbanBoard() {
     }
   };
 
+  const availableColumns = useMemo(() => {
+    if (isOwner) return COLUMNS;
+    return COLUMNS.filter((c) => VIEWER_VISIBLE_STATUSES.includes(c.id));
+  }, [isOwner]);
+
+  useEffect(() => {
+    if (
+      !isOwner &&
+      mobileStageTab !== "all" &&
+      !VIEWER_VISIBLE_STATUSES.includes(mobileStageTab)
+    ) {
+      setMobileStageTab("all");
+    }
+  }, [isOwner, mobileStageTab]);
+
   const visibleColumns = useMemo(() => {
-    if (mobileStageTab === "all") return COLUMNS;
-    return COLUMNS.filter((c) => c.id === mobileStageTab);
-  }, [mobileStageTab]);
+    if (mobileStageTab === "all") return availableColumns;
+    return availableColumns.filter((c) => c.id === mobileStageTab);
+  }, [mobileStageTab, availableColumns]);
 
   if (authLoading) {
     return (
@@ -2276,7 +2306,8 @@ export default function KanbanBoard() {
           </div>
         )}
 
-        {/* Work Size Quota Dashboard (8 Sizes) */}
+        {/* Work Size Quota Dashboard (Owner only) */}
+        {isOwner && (
         <div className="bg-white/90 backdrop-blur-sm border border-[#cc8867]/25 rounded-2xl p-3.5 sm:p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
@@ -2417,6 +2448,7 @@ export default function KanbanBoard() {
             })}
           </div>
         </div>
+        )}
 
         {/* Overall Progress & Financial Summary Cards */}
         <div
@@ -2763,54 +2795,94 @@ export default function KanbanBoard() {
           </div>
         </div>
 
-        {/* Mobile & iPad Stage Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 2xl:hidden no-scrollbar">
-          <button
-            onClick={() => setMobileStageTab("all")}
-            className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-              mobileStageTab === "all"
-                ? "bg-[#ca5151] text-white border-[#b03e3e] shadow-sm"
-                : "bg-white/90 text-[#77585e] border-[#f9e1d3]"
-            }`}
-          >
-            ทุกเลน ({filteredTasks.length})
-          </button>
-          {COLUMNS.map((col) => {
-            const count = filteredTasks.filter(
-              (t) => t.status === col.id
-            ).length;
-            return (
-              <button
-                key={col.id}
-                onClick={() => setMobileStageTab(col.id)}
-                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
-                  mobileStageTab === col.id
-                    ? "bg-[#ca5151] text-white border-[#b03e3e] shadow-sm"
-                    : "bg-white/90 text-[#77585e] border-[#f9e1d3]"
-                }`}
-              >
-                <span>{col.title}</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+        {/* Stage Filter Pills & Desktop Scroll Controls */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar min-w-0 flex-1">
+            <button
+              onClick={() => setMobileStageTab("all")}
+              className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                mobileStageTab === "all"
+                  ? "bg-[#ca5151] text-white border-[#b03e3e] shadow-sm"
+                  : "bg-white/90 text-[#77585e] border-[#f9e1d3]"
+              }`}
+            >
+              ทุกเลน ({filteredTasks.length})
+            </button>
+            {availableColumns.map((col) => {
+              const count = filteredTasks.filter(
+                (t) => t.status === col.id
+              ).length;
+              return (
+                <button
+                  key={col.id}
+                  onClick={() => setMobileStageTab(col.id)}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
                     mobileStageTab === col.id
-                      ? "bg-white/25 text-white"
-                      : "bg-[#f9e1d3] text-[#77585e]"
+                      ? "bg-[#ca5151] text-white border-[#b03e3e] shadow-sm"
+                      : "bg-white/90 text-[#77585e] border-[#f9e1d3]"
                   }`}
                 >
-                  {count}
-                </span>
+                  <span>{col.title}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                      mobileStageTab === col.id
+                        ? "bg-white/25 text-white"
+                        : "bg-[#f9e1d3] text-[#77585e]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {mobileStageTab === "all" && (
+            <div
+              className={`${
+                isOwner ? "hidden lg:flex" : "hidden sm:flex lg:hidden"
+              } items-center gap-1 shrink-0 pb-1`}
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  boardScrollRef.current?.scrollBy({
+                    left: -320,
+                    behavior: "smooth",
+                  })
+                }
+                title="เลื่อนบอร์ดไปทางซ้าย"
+                className="p-1.5 rounded-xl bg-white border border-[#f9e1d3] hover:bg-[#f9e1d3]/60 text-[#77585e] shadow-sm transition"
+              >
+                <ChevronLeft className="w-4 h-4" />
               </button>
-            );
-          })}
+              <button
+                type="button"
+                onClick={() =>
+                  boardScrollRef.current?.scrollBy({
+                    left: 320,
+                    behavior: "smooth",
+                  })
+                }
+                title="เลื่อนบอร์ดไปทางขวา"
+                className="p-1.5 rounded-xl bg-white border border-[#f9e1d3] hover:bg-[#f9e1d3]/60 text-[#77585e] shadow-sm transition"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* Main Kanban Columns (8 Workflow Stages) */}
+      {/* Main Kanban Columns */}
       <main className="max-w-[1850px] mx-auto w-full min-w-0 overflow-x-clip px-3 sm:px-6 pb-12 flex-1">
         <div
+          ref={boardScrollRef}
           className={
             mobileStageTab === "all"
-              ? "flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory items-start"
+              ? isOwner
+                ? "board-scroll-container flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
+                : "board-scroll-container flex lg:grid lg:grid-cols-4 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
               : "grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start"
           }
         >
@@ -2870,7 +2942,9 @@ export default function KanbanBoard() {
                 }}
                 className={`snap-start shrink-0 min-w-0 ${
                   mobileStageTab === "all"
-                    ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
+                    ? isOwner
+                      ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
+                      : "w-[85vw] sm:w-[300px] lg:w-auto"
                     : "w-full"
                 } rounded-2xl bg-white/85 backdrop-blur-sm border-t-4 ${
                   col.accent
