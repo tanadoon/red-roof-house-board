@@ -37,6 +37,27 @@ export const DEFAULT_WORK_SIZES: WorkSize[] = [
   "อื่นๆ",
 ];
 
+export interface FramingSteps {
+  attach_frame: boolean;
+  make_flowers: boolean;
+  make_backdrop: boolean;
+}
+
+export const DEFAULT_FRAMING_STEPS: FramingSteps = {
+  attach_frame: false,
+  make_flowers: false,
+  make_backdrop: false,
+};
+
+export const FRAMING_STEP_ITEMS: {
+  key: keyof FramingSteps;
+  label: string;
+}[] = [
+  { key: "attach_frame", label: "ติดกรอบ" },
+  { key: "make_flowers", label: "ทำดอกไม้" },
+  { key: "make_backdrop", label: "ทำฉากหลัง" },
+];
+
 export type QuotaMap = Record<WorkSize, number>;
 
 export interface Task {
@@ -59,6 +80,7 @@ export interface Task {
   order_date?: string | null;
   frame_type?: string;
   image_type?: string;
+  framing_steps?: FramingSteps;
   due_date: string | null;
   delivery_date: string | null;
   position: number;
@@ -85,6 +107,7 @@ export interface CreateTaskInput {
   order_date?: string | null;
   frame_type?: string;
   image_type?: string;
+  framing_steps?: FramingSteps;
   due_date: string | null;
   delivery_date: string | null;
 }

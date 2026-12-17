@@ -11,6 +11,7 @@ create table if not exists public.tasks (
   description text default '',
   status text not null check (status in ('todo', 'draft', 'waiting_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
   work_size text not null default 'A4', -- Enum: 'A2', 'A3', 'A4', 'A5', '10x15 cm', '20x25 cm', '25x25 cm', '35x35 cm'
+  framing_steps jsonb not null default '{"attach_frame":false,"make_flowers":false,"make_backdrop":false}'::jsonb,
   agreed_price numeric(12, 2) not null default 0,
   payment_status text not null check (payment_status in ('unpaid_deposit', 'deposit_paid', 'fully_paid')) default 'unpaid_deposit',
   deposit_amount numeric(12, 2) not null default 0,

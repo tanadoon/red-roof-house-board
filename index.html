@@ -242,6 +242,18 @@
 
     const VIEWER_VISIBLE_STATUSES = ["cutting", "framing", "backdrop", "ready_to_ship"];
 
+    const DEFAULT_FRAMING_STEPS = {
+      attach_frame: false,
+      make_flowers: false,
+      make_backdrop: false,
+    };
+
+    const FRAMING_STEP_ITEMS = [
+      { key: "attach_frame", label: "ติดกรอบ" },
+      { key: "make_flowers", label: "ทำดอกไม้" },
+      { key: "make_backdrop", label: "ทำฉากหลัง" },
+    ];
+
     const SIZE_BADGE_STYLES = {
       "A2": "bg-[#ca5151] text-white border-[#b03e3e]",
       "A3": "bg-[#789ea5] text-white border-[#60848b]",
@@ -4055,6 +4067,7 @@
               order_date: formOrderDate || getTodayStr(),
               frame_type: formFrameType.trim(),
               image_type: formImageType.trim(),
+              framing_steps: { ...DEFAULT_FRAMING_STEPS },
               due_date: formDueDate || null,
               delivery_date: formDeliveryDate || null,
               position: tasks.length,
@@ -4394,6 +4407,38 @@
         saveLocalTasks(all);
         if (task.status === "delivered") {
           await stopDeliveredTimer(task.id);
+        }
+      };
+
+      const handleToggleFramingStep = async (task, stepKey) => {
+        if (!isOwner) return;
+        const currentSteps = {
+          ...DEFAULT_FRAMING_STEPS,
+          ...(task.framing_steps || {}),
+        };
+        const nextSteps = {
+          ...currentSteps,
+          [stepKey]: !Boolean(currentSteps[stepKey]),
+        };
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === task.id ? { ...t, framing_steps: nextSteps } : t
+          )
+        );
+        syncAllTasksPatch(task.id, { framing_steps: nextSteps });
+        const all = loadLocalTasks().map((t) =>
+          t.id === task.id ? { ...t, framing_steps: nextSteps } : t
+        );
+        saveLocalTasks(all);
+        const client = getSupabaseClient();
+        if (client) {
+          const { error } = await client
+            .from("tasks")
+            .update({ framing_steps: nextSteps, updated_at: new Date().toISOString() })
+            .eq("id", task.id);
+          if (error) {
+            await loadBoard(selectedMonth);
+          }
         }
       };
 
@@ -5538,6 +5583,84 @@
                                   )}
                                 </div>
                               )}
+
+                              {/* Sub-process Checklist (visible only while in 'framing' lane; values preserved when leaving) */}
+                              {task.status === "framing" && (() => {
+                                const steps = {
+                                  ...DEFAULT_FRAMING_STEPS,
+                                  ...(task.framing_steps || {}),
+                                };
+                                const doneCount = FRAMING_STEP_ITEMS.filter(
+                                  (item) => Boolean(steps[item.key])
+                                ).length;
+                                const isAllDone = doneCount === FRAMING_STEP_ITEMS.length;
+                                return (
+                                  <div
+                                    className={`p-2 rounded-xl border space-y-1.5 ${
+                                      isAllDone
+                                        ? "bg-[#6b9078]/12 border-[#6b9078]/40"
+                                        : "bg-[#cc8867]/10 border-[#cc8867]/35"
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                                      <span className="font-bold text-[#77585e]">ขั้นตอนทำกรอบ</span>
+                                      <span
+                                        className={`font-bold px-1.5 py-0.2 rounded-md text-[10px] ${
+                                          isAllDone
+                                            ? "bg-[#6b9078] text-white"
+                                            : "bg-white/80 text-[#77585e] border border-[#cc8867]/35"
+                                        }`}
+                                      >
+                                        {doneCount}/{FRAMING_STEP_ITEMS.length}
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-1">
+                                      {FRAMING_STEP_ITEMS.map((item) => {
+                                        const checked = Boolean(steps[item.key]);
+                                        const pillClass = `flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] font-semibold transition ${
+                                          checked
+                                            ? "bg-[#6b9078] text-white border-[#557560]"
+                                            : "bg-white text-[#77585e] border-[#cc8867]/40"
+                                        }`;
+                                        if (!isOwner) {
+                                          return (
+                                            <div key={item.key} className={pillClass}>
+                                              {checked && (
+                                                <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                                  <path d="M20 6 9 17l-5-5" />
+                                                </svg>
+                                              )}
+                                              <span className="truncate">{item.label}</span>
+                                            </div>
+                                          );
+                                        }
+                                        return (
+                                          <button
+                                            key={item.key}
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleToggleFramingStep(task, item.key);
+                                            }}
+                                            className={`${pillClass} ${
+                                              !checked
+                                                ? "hover:border-[#ca5151] hover:bg-[#fdf7f2]"
+                                                : "hover:brightness-95"
+                                            }`}
+                                          >
+                                            {checked && (
+                                              <svg className="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M20 6 9 17l-5-5" />
+                                              </svg>
+                                            )}
+                                            <span className="truncate">{item.label}</span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })()}
 
                               {/* Row 3: Compact Payment Summary (Owner only) */}
                               {isOwner && (task.status === "delivered" ? (

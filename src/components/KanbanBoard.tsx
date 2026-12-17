@@ -16,9 +16,12 @@ import {
 import {
   CreateExpenseInput,
   CreateTaskInput,
+  DEFAULT_FRAMING_STEPS,
   DEFAULT_WORK_SIZES,
   Expense,
   FRAME_TYPE_OPTIONS,
+  FRAMING_STEP_ITEMS,
+  FramingSteps,
   IMAGE_TYPE_OPTIONS,
   ORDER_CHANNEL_OPTIONS,
   PaymentStatus,
@@ -1711,6 +1714,32 @@ export default function KanbanBoard() {
     }
   };
 
+  const handleToggleFramingStep = async (
+    task: Task,
+    stepKey: keyof FramingSteps
+  ) => {
+    if (!isOwner) return;
+    const currentSteps: FramingSteps = {
+      ...DEFAULT_FRAMING_STEPS,
+      ...(task.framing_steps || {}),
+    };
+    const nextSteps: FramingSteps = {
+      ...currentSteps,
+      [stepKey]: !Boolean(currentSteps[stepKey]),
+    };
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === task.id ? { ...t, framing_steps: nextSteps } : t
+      )
+    );
+    syncAllTasksPatch(task.id, { framing_steps: nextSteps });
+    try {
+      await updateTask(task.id, { framing_steps: nextSteps });
+    } catch {
+      await loadBoard(selectedMonth);
+    }
+  };
+
   const handleMarkAllPaid = async (task: Task) => {
     const price = Number(task.agreed_price) || 0;
     const updates: Partial<Task> = {
@@ -3305,6 +3334,114 @@ export default function KanbanBoard() {
                               )}
                             </div>
                           )}
+
+                          {/* Sub-process Checklist (visible only while in 'framing' lane; values preserved when leaving) */}
+                          {task.status === "framing" &&
+                            (() => {
+                              const steps: FramingSteps = {
+                                ...DEFAULT_FRAMING_STEPS,
+                                ...(task.framing_steps || {}),
+                              };
+                              const doneCount = FRAMING_STEP_ITEMS.filter(
+                                (item) => Boolean(steps[item.key])
+                              ).length;
+                              const isAllDone =
+                                doneCount === FRAMING_STEP_ITEMS.length;
+                              return (
+                                <div
+                                  className={`p-2 rounded-xl border space-y-1.5 ${
+                                    isAllDone
+                                      ? "bg-[#6b9078]/12 border-[#6b9078]/40"
+                                      : "bg-[#cc8867]/10 border-[#cc8867]/35"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="font-bold text-[#77585e]">
+                                      ขั้นตอนทำกรอบ
+                                    </span>
+                                    <span
+                                      className={`font-bold px-1.5 py-0.2 rounded-md text-[10px] ${
+                                        isAllDone
+                                          ? "bg-[#6b9078] text-white"
+                                          : "bg-white/80 text-[#77585e] border border-[#cc8867]/35"
+                                      }`}
+                                    >
+                                      {doneCount}/{FRAMING_STEP_ITEMS.length}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-3 gap-1">
+                                    {FRAMING_STEP_ITEMS.map((item) => {
+                                      const checked = Boolean(steps[item.key]);
+                                      const pillClass = `flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg border text-[10px] font-semibold transition ${
+                                        checked
+                                          ? "bg-[#6b9078] text-white border-[#557560]"
+                                          : "bg-white text-[#77585e] border-[#cc8867]/40"
+                                      }`;
+                                      if (!isOwner) {
+                                        return (
+                                          <div
+                                            key={item.key}
+                                            className={pillClass}
+                                          >
+                                            {checked && (
+                                              <svg
+                                                className="w-2.5 h-2.5 shrink-0"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="3"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                              >
+                                                <path d="M20 6 9 17l-5-5" />
+                                              </svg>
+                                            )}
+                                            <span className="truncate">
+                                              {item.label}
+                                            </span>
+                                          </div>
+                                        );
+                                      }
+                                      return (
+                                        <button
+                                          key={item.key}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleToggleFramingStep(
+                                              task,
+                                              item.key
+                                            );
+                                          }}
+                                          className={`${pillClass} ${
+                                            !checked
+                                              ? "hover:border-[#ca5151] hover:bg-[#fdf7f2]"
+                                              : "hover:brightness-95"
+                                          }`}
+                                        >
+                                          {checked && (
+                                            <svg
+                                              className="w-2.5 h-2.5 shrink-0"
+                                              viewBox="0 0 24 24"
+                                              fill="none"
+                                              stroke="currentColor"
+                                              strokeWidth="3"
+                                              strokeLinecap="round"
+                                              strokeLinejoin="round"
+                                            >
+                                              <path d="M20 6 9 17l-5-5" />
+                                            </svg>
+                                          )}
+                                          <span className="truncate">
+                                            {item.label}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })()}
 
                           {/* Row 3: Compact Payment Summary (Owner only) */}
                           {isOwner && (task.status === "delivered" ? (
