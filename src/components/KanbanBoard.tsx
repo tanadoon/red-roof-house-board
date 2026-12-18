@@ -324,6 +324,15 @@ function compareDateAsc(a?: string | null, b?: string | null): number {
   return 0;
 }
 
+function compareDateDesc(a?: string | null, b?: string | null): number {
+  const va = (a || "").trim();
+  const vb = (b || "").trim();
+  if (va && vb) return vb.localeCompare(va);
+  if (va) return -1;
+  if (vb) return 1;
+  return 0;
+}
+
 function compareTasksBySchedule(a: Task, b: Task): number {
   const byDelivery = compareDateAsc(a.delivery_date, b.delivery_date);
   if (byDelivery !== 0) return byDelivery;
@@ -337,6 +346,21 @@ function compareTasksBySchedule(a: Task, b: Task): number {
   if (byOrder !== 0) return byOrder;
 
   return (a.created_at || "").localeCompare(b.created_at || "");
+}
+
+function compareTasksByScheduleDesc(a: Task, b: Task): number {
+  const byDelivery = compareDateDesc(a.delivery_date, b.delivery_date);
+  if (byDelivery !== 0) return byDelivery;
+
+  const byDue = compareDateDesc(a.due_date, b.due_date);
+  if (byDue !== 0) return byDue;
+
+  const orderA = a.order_date || (a.created_at ? a.created_at.slice(0, 10) : "");
+  const orderB = b.order_date || (b.created_at ? b.created_at.slice(0, 10) : "");
+  const byOrder = compareDateDesc(orderA, orderB);
+  if (byOrder !== 0) return byOrder;
+
+  return (b.created_at || "").localeCompare(a.created_at || "");
 }
 
 function groupTasksByDeliveryDate(
@@ -3079,7 +3103,11 @@ export default function KanbanBoard() {
           {visibleColumns.map((col) => {
             const colTasks = filteredTasks
               .filter((t) => t.status === col.id)
-              .sort(compareTasksBySchedule);
+              .sort(
+                col.id === "delivered"
+                  ? compareTasksByScheduleDesc
+                  : compareTasksBySchedule
+              );
             const ungroupedTopTasks =
               col.id === "delivered" && isOwner
                 ? colTasks.filter((t) => {
