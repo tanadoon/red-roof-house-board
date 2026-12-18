@@ -79,6 +79,10 @@ const STATUS_PRIORITY: Record<TaskStatus, number> = {
   delivered: 7,
 };
 
+function isNormalShippingCarrier(carrier: string): boolean {
+  return carrier === "Flash" || carrier === "KEX";
+}
+
 function getTodayStr(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
@@ -335,16 +339,26 @@ export default function BatchShippingModal({
 
   const addLeg = () => {
     const baseDate = legs[0]?.shipped_at || getTodayStr();
-    setLegs((prev) => [
-      ...prev,
-      createInitialLeg(baseDate, selectedTaskIds, prev.length),
-    ]);
+    setLegs((prev) => {
+      const next = [
+        ...prev,
+        createInitialLeg(baseDate, selectedTaskIds, prev.length),
+      ];
+      return next.length > 1
+        ? next.map((l) => ({ ...l, shipping_type: "special" as const }))
+        : next;
+    });
   };
 
   const removeLeg = (legId: string) => {
-    setLegs((prev) =>
-      prev.length <= 1 ? prev : prev.filter((l) => l.id !== legId)
-    );
+    setLegs((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.filter((l) => l.id !== legId);
+      if (next.length === 1 && !isNormalShippingCarrier(next[0].carrier)) {
+        return next.map((l) => ({ ...l, shipping_type: "special" as const }));
+      }
+      return next;
+    });
   };
 
   const preview = useMemo(() => {
@@ -470,10 +484,18 @@ export default function BatchShippingModal({
 
     const assignments: BatchShippingAssignment[] = preview.rows
       .filter((r) => r.hops.length > 0)
-      .map((r) => ({
-        taskId: r.task.id,
-        newHops: r.hops.map((h) => h.draft),
-      }));
+      .map((r) => {
+        const forceSpecial =
+          r.hops.length > 1 ||
+          r.hops.some((h) => !isNormalShippingCarrier(h.carrier));
+        return {
+          taskId: r.task.id,
+          newHops: r.hops.map((h) => ({
+            ...h.draft,
+            shipping_type: forceSpecial ? "special" : h.draft.shipping_type,
+          })),
+        };
+      });
 
     if (assignments.length === 0) {
       setErrorMsg("ไม่พบรายการค่าส่งที่จะบันทึก");
@@ -688,6 +710,8 @@ export default function BatchShippingModal({
               {legs.map((leg, idx) => {
                 const splitInfo = preview.legSplits[idx];
                 const { shop, customer } = getLegCosts(leg);
+                const isSpecialLocked =
+                  legs.length > 1 || !isNormalShippingCarrier(leg.carrier);
                 return (
                   <div
                     key={leg.id}
@@ -701,14 +725,17 @@ export default function BatchShippingModal({
                         <div className="inline-flex rounded-lg bg-[#f9e1d3]/60 p-0.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              updateLeg(leg.id, { shipping_type: "normal" })
-                            }
+                            disabled={isSpecialLocked}
+                            onClick={() => {
+                              if (!isSpecialLocked) {
+                                updateLeg(leg.id, { shipping_type: "normal" });
+                              }
+                            }}
                             className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition ${
                               leg.shipping_type === "normal"
                                 ? "bg-white text-[#77585e] shadow-sm"
                                 : "text-[#77585e]/70"
-                            }`}
+                            } ${isSpecialLocked ? "opacity-45 cursor-not-allowed" : ""}`}
                           >
                             ส่งปกติ
                           </button>
@@ -747,9 +774,17 @@ export default function BatchShippingModal({
                         </label>
                         <select
                           value={leg.carrier}
-                          onChange={(e) =>
-                            updateLeg(leg.id, { carrier: e.target.value })
-                          }
+                          onChange={(e) => {
+                            const nextCarrier = e.target.value;
+                            updateLeg(leg.id, {
+                              carrier: nextCarrier,
+                              shipping_type:
+                                legs.length > 1 ||
+                                !isNormalShippingCarrier(nextCarrier)
+                                  ? "special"
+                                  : "normal",
+                            });
+                          }}
                           className="w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-[#4a3539]"
                         >
                           {SHIPPING_CARRIERS.map((c) => (

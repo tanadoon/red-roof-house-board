@@ -914,11 +914,17 @@ export async function replaceTaskShippingHops(
   taskId: string,
   drafts: ShippingHopDraft[]
 ): Promise<ShippingHop[]> {
+  const forceSpecial =
+    drafts.length > 1 ||
+    drafts.some((d) => {
+      const carrier = d.carrier || "Flash";
+      return carrier !== "Flash" && carrier !== "KEX";
+    });
   const normalized = drafts.map((d, idx) => ({
     task_id: taskId,
     hop_order: idx + 1,
     carrier: d.carrier || "Flash",
-    shipping_type: d.shipping_type || "normal",
+    shipping_type: forceSpecial ? "special" : d.shipping_type || "normal",
     route_note: (d.route_note || "").trim(),
     tracking_no: (d.tracking_no || "").trim(),
     shop_cost: Math.max(0, Number(d.shop_cost) || 0),

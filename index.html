@@ -2294,13 +2294,27 @@
         );
       };
 
+      const isNormalBatchCarrier = (carrier) => carrier === "Flash" || carrier === "KEX";
+
       const addLeg = () => {
         const baseDate = legs[0]?.shipped_at || getTodayStr();
-        setLegs((prev) => [...prev, createInitialBatchLeg(baseDate, selectedTaskIds, prev.length)]);
+        setLegs((prev) => {
+          const next = [...prev, createInitialBatchLeg(baseDate, selectedTaskIds, prev.length)];
+          return next.length > 1
+            ? next.map((l) => ({ ...l, shipping_type: "special" }))
+            : next;
+        });
       };
 
       const removeLeg = (legId) => {
-        setLegs((prev) => (prev.length <= 1 ? prev : prev.filter((l) => l.id !== legId)));
+        setLegs((prev) => {
+          if (prev.length <= 1) return prev;
+          const next = prev.filter((l) => l.id !== legId);
+          if (next.length === 1 && !isNormalBatchCarrier(next[0].carrier)) {
+            return next.map((l) => ({ ...l, shipping_type: "special" }));
+          }
+          return next;
+        });
       };
 
       const preview = useMemo(() => {
@@ -2388,7 +2402,17 @@
 
         const assignments = preview.rows
           .filter((r) => r.hops.length > 0)
-          .map((r) => ({ taskId: r.task.id, newHops: r.hops.map((h) => h.draft) }));
+          .map((r) => {
+            const forceSpecial =
+              r.hops.length > 1 || r.hops.some((h) => !isNormalBatchCarrier(h.carrier));
+            return {
+              taskId: r.task.id,
+              newHops: r.hops.map((h) => ({
+                ...h.draft,
+                shipping_type: forceSpecial ? "special" : h.draft.shipping_type,
+              })),
+            };
+          });
 
         if (assignments.length === 0) {
           setErrorMsg("ไม่พบรายการค่าส่งที่จะบันทึก");
@@ -2579,6 +2603,7 @@
                   {legs.map((leg, idx) => {
                     const splitInfo = preview.legSplits[idx];
                     const { shop, customer } = getBatchLegCosts(leg);
+                    const isSpecialLocked = legs.length > 1 || !isNormalBatchCarrier(leg.carrier);
                     return (
                       <div key={leg.id} className="border border-[#cc8867]/35 rounded-xl p-3.5 bg-[#fdfaf7] space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2587,10 +2612,15 @@
                             <div className="inline-flex rounded-lg bg-[#f9e1d3]/60 p-0.5">
                               <button
                                 type="button"
-                                onClick={() => updateLeg(leg.id, { shipping_type: "normal" })}
+                                disabled={isSpecialLocked}
+                                onClick={() => {
+                                  if (!isSpecialLocked) {
+                                    updateLeg(leg.id, { shipping_type: "normal" });
+                                  }
+                                }}
                                 className={`px-2.5 py-0.5 rounded-md text-xs font-bold transition ${
                                   leg.shipping_type === "normal" ? "bg-white text-[#77585e] shadow-sm" : "text-[#77585e]/70"
-                                }`}
+                                } ${isSpecialLocked ? "opacity-45 cursor-not-allowed" : ""}`}
                               >
                                 ส่งปกติ
                               </button>
@@ -2621,7 +2651,16 @@
                             <label className="block text-[11px] font-bold text-[#77585e] mb-1">ขนส่ง</label>
                             <select
                               value={leg.carrier}
-                              onChange={(e) => updateLeg(leg.id, { carrier: e.target.value })}
+                              onChange={(e) => {
+                                const nextCarrier = e.target.value;
+                                updateLeg(leg.id, {
+                                  carrier: nextCarrier,
+                                  shipping_type:
+                                    legs.length > 1 || !isNormalBatchCarrier(nextCarrier)
+                                      ? "special"
+                                      : "normal",
+                                });
+                              }}
                               className="w-full bg-white border border-[#f9e1d3] rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-[#4a3539]"
                             >
                               {SHIPPING_CARRIERS.map((c) => (
@@ -4043,11 +4082,17 @@
 
       const saveHopsForTask = async (taskId, hopsDraft) => {
         const client = getSupabaseClient();
+        const forceSpecial =
+          hopsDraft.length > 1 ||
+          hopsDraft.some((d) => {
+            const carrier = d.carrier || "Flash";
+            return carrier !== "Flash" && carrier !== "KEX";
+          });
         const normalized = hopsDraft.map((d, idx) => ({
           task_id: taskId,
           hop_order: idx + 1,
           carrier: d.carrier || "Flash",
-          shipping_type: d.shipping_type || "normal",
+          shipping_type: forceSpecial ? "special" : d.shipping_type || "normal",
           route_note: (d.route_note || "").trim(),
           tracking_no: (d.tracking_no || "").trim(),
           shop_cost: Math.max(0, Number(d.shop_cost) || 0),
