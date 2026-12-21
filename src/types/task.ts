@@ -2,6 +2,7 @@ export type TaskStatus =
   | "todo"
   | "draft"
   | "waiting_draft"
+  | "revise_draft"
   | "cutting"
   | "framing"
   | "backdrop"

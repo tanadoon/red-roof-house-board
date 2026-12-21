@@ -61,6 +61,7 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "ยังไม่เริ่ม",
   draft: "วาดดราฟ",
   waiting_draft: "รอรับดราฟ",
+  revise_draft: "แก้ดราฟ",
   cutting: "รับดราฟแล้ว",
   framing: "ทำกรอบ",
   backdrop: "ทำคน",
@@ -73,10 +74,11 @@ const STATUS_PRIORITY: Record<TaskStatus, number> = {
   backdrop: 1,
   framing: 2,
   cutting: 3,
-  waiting_draft: 4,
-  draft: 5,
-  todo: 6,
-  delivered: 7,
+  revise_draft: 4,
+  waiting_draft: 5,
+  draft: 6,
+  todo: 7,
+  delivered: 8,
 };
 
 function isNormalShippingCarrier(carrier: string): boolean {

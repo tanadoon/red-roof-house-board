@@ -103,6 +103,13 @@ const COLUMNS: {
     badgeBg: "bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd]",
   },
   {
+    id: "revise_draft",
+    title: "แก้ดราฟ",
+    accent: "border-t-[#fb7185]",
+    headerBg: "bg-[#fff1f2]",
+    badgeBg: "bg-[#ffe4e6] text-[#be123c] border border-[#fda4af]",
+  },
+  {
     id: "cutting",
     title: "รับดราฟแล้ว",
     accent: "border-t-[#789ea5]",

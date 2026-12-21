@@ -9,7 +9,7 @@ create table if not exists public.tasks (
   order_channel text not null default 'Line',
   shipping_address text not null default '',
   description text default '',
-  status text not null check (status in ('todo', 'draft', 'waiting_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
+  status text not null check (status in ('todo', 'draft', 'waiting_draft', 'revise_draft', 'cutting', 'framing', 'backdrop', 'ready_to_ship', 'delivered')) default 'todo',
   work_size text not null default 'A4', -- Enum: 'A2', 'A3', 'A4', 'A5', '10x15 cm', '20x25 cm', '25x25 cm', '35x35 cm'
   framing_steps jsonb not null default '{"attach_frame":false,"make_flowers":false,"make_backdrop":false}'::jsonb,
   agreed_price numeric(12, 2) not null default 0,

@@ -45,6 +45,7 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "ยังไม่เริ่ม",
   draft: "วาดดราฟ",
   waiting_draft: "รอรับดราฟ",
+  revise_draft: "แก้ดราฟ",
   cutting: "รับดราฟแล้ว",
   framing: "ทำกรอบ",
   backdrop: "ทำคน",
