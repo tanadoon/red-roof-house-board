@@ -44,8 +44,8 @@ const THAI_SHORT_MONTHS = [
 const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "ยังไม่เริ่ม",
   draft: "วาดดราฟ",
-  waiting_draft: "รอรับดราฟ",
   revise_draft: "แก้ดราฟ",
+  waiting_draft: "รอรับดราฟ",
   cutting: "รับดราฟแล้ว",
   framing: "ทำกรอบ",
   backdrop: "ทำคน",
