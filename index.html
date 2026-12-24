@@ -178,7 +178,7 @@
 
     /**
      * Flow 8 เลนตามที่กำหนด:
-     * ยังไม่เริ่ม -> วาดดราฟ -> รอรับดราฟ -> รับดราฟแล้ว -> ทำกรอบ -> ทำคน -> รอส่ง -> ส่งแล้ว
+     * ยังไม่เริ่ม -> วาดดราฟ -> แก้ดราฟ -> ส่งดราฟแล้ว -> คอนเฟิร์มดราฟแล้ว -> ทำกรอบ -> ทำคน -> รอส่ง -> ส่งแล้ว
      * พาเลตสี: #ca5151, #f9e1d3, #cc8867, #77585e, #789ea5, #ffd590, #ffc0b8 + Pastel Purple + Sky Blue
      */
     const COLUMNS = [
@@ -205,14 +205,14 @@
       },
       {
         id: "waiting_draft",
-        title: "รอรับดราฟ",
+        title: "ส่งดราฟแล้ว",
         accent: "border-t-[#60a5fa]",
         headerBg: "bg-[#eff6ff]",
         badgeBg: "bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd]",
       },
       {
         id: "cutting",
-        title: "รับดราฟแล้ว",
+        title: "คอนเฟิร์มดราฟแล้ว",
         accent: "border-t-[#789ea5]",
         headerBg: "bg-[#789ea5]/15",
         badgeBg: "bg-[#789ea5] text-white border border-[#61838a]",
@@ -2083,8 +2083,8 @@
       todo: "ยังไม่เริ่ม",
       draft: "วาดดราฟ",
       revise_draft: "แก้ดราฟ",
-      waiting_draft: "รอรับดราฟ",
-      cutting: "รับดราฟแล้ว",
+      waiting_draft: "ส่งดราฟแล้ว",
+      cutting: "คอนเฟิร์มดราฟแล้ว",
       framing: "ทำกรอบ",
       backdrop: "ทำคน",
       ready_to_ship: "รอส่ง",

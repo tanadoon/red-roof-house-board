@@ -104,14 +104,14 @@ const COLUMNS: {
   },
   {
     id: "waiting_draft",
-    title: "รอรับดราฟ",
+    title: "ส่งดราฟแล้ว",
     accent: "border-t-[#60a5fa]",
     headerBg: "bg-[#eff6ff]",
     badgeBg: "bg-[#dbeafe] text-[#1d4ed8] border border-[#93c5fd]",
   },
   {
     id: "cutting",
-    title: "รับดราฟแล้ว",
+    title: "คอนเฟิร์มดราฟแล้ว",
     accent: "border-t-[#789ea5]",
     headerBg: "bg-[#789ea5]/15",
     badgeBg: "bg-[#789ea5] text-white border border-[#61838a]",
