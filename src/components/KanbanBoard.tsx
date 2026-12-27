@@ -146,13 +146,6 @@ const COLUMNS: {
   },
 ];
 
-const VIEWER_VISIBLE_STATUSES: TaskStatus[] = [
-  "cutting",
-  "framing",
-  "backdrop",
-  "ready_to_ship",
-];
-
 const SIZE_BADGE_STYLES: Record<WorkSize, string> = {
   A2: "bg-[#ca5151] text-white border-[#b03e3e]",
   A3: "bg-[#789ea5] text-white border-[#60848b]",
@@ -794,28 +787,22 @@ export default function KanbanBoard() {
 
   useEffect(() => {
     if (!authUser) return;
-    const effectiveMonth = isOwner ? selectedMonth : getCurrentMonthStr();
-    if (!isOwner && selectedMonth !== effectiveMonth) {
-      setSelectedMonth(effectiveMonth);
-      return;
-    }
-
     setQuotas(loadQuotas());
     fetchQuotas().then(setQuotas).catch(() => {});
     fetchAllShippingHops(authRole).then(setAllShippingHops).catch(() => {});
     fetchAllStatusHistory().then(setAllStatusHistory).catch(() => {});
-    loadBoard(effectiveMonth, authRole);
+    loadBoard(selectedMonth, authRole);
 
     let realtimeTimer: ReturnType<typeof setTimeout> | null = null;
     const unsubscribe = subscribeToRealtimeChanges(() => {
       if (realtimeTimer) clearTimeout(realtimeTimer);
       realtimeTimer = setTimeout(() => {
-        fetchTasksByMonth(effectiveMonth, authRole)
+        fetchTasksByMonth(selectedMonth, authRole)
           .then((res) => {
             setTasks(dedupeTasksById(res.tasks));
           })
           .catch(() => {});
-        fetchPastDeliveredTasks(effectiveMonth, authRole)
+        fetchPastDeliveredTasks(selectedMonth, authRole)
           .then(setPastDeliveredTasks)
           .catch(() => {});
         fetchAllTasks(authRole)
@@ -950,9 +937,6 @@ export default function KanbanBoard() {
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
-      if (!isOwner && !VIEWER_VISIBLE_STATUSES.includes(task.status)) {
-        return false;
-      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = task.title.toLowerCase().includes(q);
@@ -1009,7 +993,6 @@ export default function KanbanBoard() {
     });
   }, [
     tasks,
-    isOwner,
     allShippingHops,
     allStatusHistory,
     searchQuery,
@@ -1021,9 +1004,7 @@ export default function KanbanBoard() {
 
   // Monthly statistics & financial summary
   const stats = useMemo(() => {
-    const scopedTasks = isOwner
-      ? tasks
-      : tasks.filter((t) => VIEWER_VISIBLE_STATUSES.includes(t.status));
+    const scopedTasks = tasks;
     const total = scopedTasks.length;
     const done = scopedTasks.filter((t) => t.status === "delivered").length;
     const inProgress = scopedTasks.filter((t) => t.status !== "delivered").length;
@@ -1701,12 +1682,6 @@ export default function KanbanBoard() {
     if (!target) return;
 
     if (!isOwner) {
-      if (
-        !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
-        !VIEWER_VISIBLE_STATUSES.includes(newStatus)
-      ) {
-        return;
-      }
       movingTaskIdsRef.current.add(taskId);
       setTasks((prev) =>
         dedupeTasksById(
@@ -1794,12 +1769,6 @@ export default function KanbanBoard() {
     if (!target || target.status === newStatus) return;
 
     if (!isOwner) {
-      if (
-        !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
-        !VIEWER_VISIBLE_STATUSES.includes(newStatus)
-      ) {
-        return;
-      }
       await commitStatusChange(taskId, newStatus, false, false);
       return;
     }
@@ -1957,12 +1926,6 @@ export default function KanbanBoard() {
     if (!draggedTask || draggedTask.status === targetStatus) return;
 
     if (!isOwner) {
-      if (
-        !VIEWER_VISIBLE_STATUSES.includes(draggedTask.status) ||
-        !VIEWER_VISIBLE_STATUSES.includes(targetStatus)
-      ) {
-        return;
-      }
       const movedTask: Task = {
         ...draggedTask,
         status: targetStatus,
@@ -2036,20 +1999,7 @@ export default function KanbanBoard() {
     }
   };
 
-  const availableColumns = useMemo(() => {
-    if (isOwner) return COLUMNS;
-    return COLUMNS.filter((c) => VIEWER_VISIBLE_STATUSES.includes(c.id));
-  }, [isOwner]);
-
-  useEffect(() => {
-    if (
-      !isOwner &&
-      mobileStageTab !== "all" &&
-      !VIEWER_VISIBLE_STATUSES.includes(mobileStageTab)
-    ) {
-      setMobileStageTab("all");
-    }
-  }, [isOwner, mobileStageTab]);
+  const availableColumns = COLUMNS;
 
   const visibleColumns = useMemo(() => {
     if (mobileStageTab === "all") return availableColumns;
@@ -2252,65 +2202,56 @@ export default function KanbanBoard() {
             </div>
           </div>
 
-          {/* Month Switcher (Shown in Board Mode, or for Viewer; hidden in Dashboard Mode to avoid duplicate selectors) */}
+          {/* Month Switcher (Shown in Board Mode, or for Viewer/Employee; hidden in Dashboard Mode to avoid duplicate selectors) */}
           {(!isOwner || viewMode === "board") && (
             <div className="bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full xl:w-auto">
-              {isOwner ? (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-                  <div className="flex items-center justify-between gap-1.5 sm:flex-1 xl:flex-none">
-                    <button
-                      onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                      className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
-                      title="เดือนก่อนหน้า"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
-                    <div className="flex items-center justify-center gap-1.5 flex-1 min-w-0">
-                      <Calendar className="w-4 h-4 text-[#ca5151] hidden sm:inline shrink-0" />
-                      <span className="text-sm font-bold text-[#77585e] text-center whitespace-nowrap">
-                        {formatThaiMonth(selectedMonth)}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                      className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
-                      title="เดือนถัดไป"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                <div className="flex items-center justify-between gap-1.5 sm:flex-1 xl:flex-none">
+                  <button
+                    onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                    className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
+                    title="เดือนก่อนหน้า"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="flex items-center justify-center gap-1.5 flex-1 min-w-0">
+                    <Calendar className="w-4 h-4 text-[#ca5151] hidden sm:inline shrink-0" />
+                    <span className="text-sm font-bold text-[#77585e] text-center whitespace-nowrap">
+                      {formatThaiMonth(selectedMonth)}
+                    </span>
                   </div>
-                  <div className="flex items-center justify-center gap-1.5 sm:pl-1.5 sm:border-l sm:border-[#cc8867]/25 shrink-0">
-                    <input
-                      type="month"
-                      value={selectedMonth}
-                      onChange={(e) =>
-                        e.target.value && setSelectedMonth(e.target.value)
-                      }
-                      className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
-                    />
-                    <button
-                      type="button"
-                      disabled={selectedMonth === getCurrentMonthStr()}
-                      onClick={() => setSelectedMonth(getCurrentMonthStr())}
-                      title="ข้ามมาเดือนปัจจุบัน"
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition ${
-                        selectedMonth === getCurrentMonthStr()
-                          ? "bg-white/60 text-[#77585e]/45 cursor-default"
-                          : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
-                      }`}
-                    >
-                      ปัจจุบัน
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                    className="p-1.5 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] transition shrink-0"
+                    title="เดือนถัดไป"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2 px-3 py-1">
-                  <Calendar className="w-4 h-4 text-[#ca5151]" />
-                  <span className="text-sm font-bold text-[#77585e]">
-                    เดือนปัจจุบัน: {formatThaiMonth(selectedMonth)}
-                  </span>
+                <div className="flex items-center justify-center gap-1.5 sm:pl-1.5 sm:border-l sm:border-[#cc8867]/25 shrink-0">
+                  <input
+                    type="month"
+                    value={selectedMonth}
+                    onChange={(e) =>
+                      e.target.value && setSelectedMonth(e.target.value)
+                    }
+                    className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+                  />
+                  <button
+                    type="button"
+                    disabled={selectedMonth === getCurrentMonthStr()}
+                    onClick={() => setSelectedMonth(getCurrentMonthStr())}
+                    title="ข้ามมาเดือนปัจจุบัน"
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition ${
+                      selectedMonth === getCurrentMonthStr()
+                        ? "bg-white/60 text-[#77585e]/45 cursor-default"
+                        : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
+                    }`}
+                  >
+                    ปัจจุบัน
+                  </button>
                 </div>
-              )}
+              </div>
             </div>
           )}
 
@@ -3059,11 +3000,7 @@ export default function KanbanBoard() {
           </div>
 
           {mobileStageTab === "all" && (
-            <div
-              className={`${
-                isOwner ? "hidden lg:flex" : "hidden sm:flex lg:hidden"
-              } items-center gap-1 shrink-0 pb-1`}
-            >
+            <div className="hidden lg:flex items-center gap-1 shrink-0 pb-1">
               <button
                 type="button"
                 onClick={() =>
@@ -3101,9 +3038,7 @@ export default function KanbanBoard() {
           ref={boardScrollRef}
           className={
             mobileStageTab === "all"
-              ? isOwner
-                ? "board-scroll-container flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
-                : "board-scroll-container flex lg:grid lg:grid-cols-4 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
+              ? "board-scroll-container flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
               : "grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start"
           }
         >
@@ -3167,9 +3102,7 @@ export default function KanbanBoard() {
                 }}
                 className={`snap-start shrink-0 min-w-0 ${
                   mobileStageTab === "all"
-                    ? isOwner
-                      ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
-                      : "w-[85vw] sm:w-[300px] lg:w-auto"
+                    ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
                     : "w-full"
                 } rounded-2xl bg-white/85 backdrop-blur-sm border-t-4 ${
                   col.accent
@@ -5120,7 +5053,7 @@ export default function KanbanBoard() {
                   จัดการสิทธิ์ผู้ใช้
                 </h2>
                 <p className="text-xs text-[#77585e]/75 mt-0.5">
-                  เลือกเปลี่ยนบทบาทระหว่าง Viewer (ดูอย่างเดียว) และ Employee (ย้ายเลนผลิตและติ๊กขั้นตอนทำกรอบ)
+                  เลือกเปลี่ยนบทบาทระหว่าง Viewer (ดูอย่างเดียว) และ Employee (ย้ายเลนและติ๊กขั้นตอนทำกรอบ)
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">

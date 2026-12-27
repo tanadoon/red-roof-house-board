@@ -88,8 +88,18 @@ begin
     raise exception 'forbidden: only owner or employee can move tasks';
   end if;
 
-  if p_new_status is null or p_new_status not in ('cutting', 'framing', 'backdrop', 'ready_to_ship') then
-    raise exception 'invalid_status: employee can only move within production lanes';
+  if p_new_status is null or p_new_status not in (
+    'todo',
+    'draft',
+    'revise_draft',
+    'waiting_draft',
+    'cutting',
+    'framing',
+    'backdrop',
+    'ready_to_ship',
+    'delivered'
+  ) then
+    raise exception 'invalid_status: unknown task status';
   end if;
 
   select status into v_current_status
@@ -98,10 +108,6 @@ begin
 
   if not found then
     raise exception 'task_not_found';
-  end if;
-
-  if v_current_status not in ('cutting', 'framing', 'backdrop', 'ready_to_ship') then
-    raise exception 'forbidden_lane: task is outside production lanes';
   end if;
 
   if v_current_status = p_new_status then

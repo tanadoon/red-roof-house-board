@@ -247,8 +247,6 @@
       },
     ];
 
-    const VIEWER_VISIBLE_STATUSES = ["cutting", "framing", "backdrop", "ready_to_ship"];
-
     const DEFAULT_FRAMING_STEPS = {
       attach_frame: false,
       make_flowers: false,
@@ -3219,16 +3217,14 @@
         const client = getSupabaseClient();
         if (client) {
           if (roleOverride !== "owner") {
-            const { data, error } = await client
-              .from("viewer_tasks")
-              .select("*")
+            const isFutureMonth = monthToLoad > getCurrentBangkokMonth();
+            const viewerQuery = client.from("viewer_tasks").select("*");
+            const { data, error } = await (isFutureMonth
+              ? viewerQuery.eq("month", monthToLoad)
+              : viewerQuery.or(`month.eq.${monthToLoad},and(month.lt.${monthToLoad},status.neq.delivered)`))
               .order("position", { ascending: true });
             if (!error && data) {
-              setTasks(
-                dedupeTasksById(data).filter((t) =>
-                  VIEWER_VISIBLE_STATUSES.includes(t.status)
-                )
-              );
+              setTasks(dedupeTasksById(data));
             } else {
               setTasks([]);
             }
@@ -3502,17 +3498,11 @@
 
       useEffect(() => {
         if (!authUser) return;
-        const effectiveMonth = isOwner ? selectedMonth : getCurrentMonthStr();
-        if (!isOwner && selectedMonth !== effectiveMonth) {
-          setSelectedMonth(effectiveMonth);
-          return;
-        }
-
         setQuotas(loadQuotas());
         loadQuotasFromCloud();
         loadShippingHopsFromCloud(authRole);
         loadStatusHistoryFromCloud();
-        loadBoard(effectiveMonth, authRole);
+        loadBoard(selectedMonth, authRole);
 
         const client = getSupabaseClient();
         let channel = null;
@@ -3523,12 +3513,12 @@
         };
         if (client) {
           channel = client
-            .channel(`red-roof-live-${effectiveMonth}-${Date.now()}`)
+            .channel(`red-roof-live-${selectedMonth}-${Date.now()}`)
             .on(
               "postgres_changes",
               { event: "*", schema: "public", table: "tasks" },
               () => {
-                scheduleRealtimeRefresh(() => loadBoard(effectiveMonth, authRole));
+                scheduleRealtimeRefresh(() => loadBoard(selectedMonth, authRole));
               }
             )
             .on(
@@ -3563,7 +3553,7 @@
         }
 
         const handleStorage = (e) => {
-          if (e.key === LOCAL_TASKS_KEY) loadBoard(effectiveMonth, authRole);
+          if (e.key === LOCAL_TASKS_KEY) loadBoard(selectedMonth, authRole);
           if (e.key === LOCAL_QUOTAS_KEY) setQuotas(loadQuotas());
           if (e.key === LOCAL_HOPS_KEY && authRole === "owner") setAllShippingHops(loadLocalShippingHops());
           if (e.key === LOCAL_EXPENSES_KEY && authRole === "owner") setAllExpenses(loadLocalExpenses());
@@ -3572,7 +3562,7 @@
         const handleVisibility = () => {
           if (document.visibilityState === "visible") {
             setNowTick(Date.now());
-            loadBoard(effectiveMonth, authRole);
+            loadBoard(selectedMonth, authRole);
             loadQuotasFromCloud();
             loadShippingHopsFromCloud(authRole);
             loadStatusHistoryFromCloud();
@@ -3730,9 +3720,6 @@
 
       const filteredTasks = useMemo(() => {
         return tasks.filter((task) => {
-          if (!isOwner && !VIEWER_VISIBLE_STATUSES.includes(task.status)) {
-            return false;
-          }
           if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             const matchTitle = (task.title || "").toLowerCase().includes(q);
@@ -3762,12 +3749,10 @@
           }
           return true;
         });
-      }, [tasks, isOwner, allShippingHops, allStatusHistory, searchQuery, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue]);
+      }, [tasks, allShippingHops, allStatusHistory, searchQuery, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue]);
 
       const stats = useMemo(() => {
-        const scopedTasks = isOwner
-          ? tasks
-          : tasks.filter((t) => VIEWER_VISIBLE_STATUSES.includes(t.status));
+        const scopedTasks = tasks;
         const total = scopedTasks.length;
         const done = scopedTasks.filter((t) => t.status === "delivered").length;
         const inProgress = scopedTasks.filter((t) => t.status !== "delivered").length;
@@ -4413,12 +4398,6 @@
         if (!target) return;
 
         if (!isOwner) {
-          if (
-            !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
-            !VIEWER_VISIBLE_STATUSES.includes(newStatus)
-          ) {
-            return;
-          }
           movingTaskIdsRef.current.add(taskId);
           setTasks((prev) =>
             dedupeTasksById(
@@ -4499,12 +4478,6 @@
         if (!target || target.status === newStatus) return;
 
         if (!isOwner) {
-          if (
-            !VIEWER_VISIBLE_STATUSES.includes(target.status) ||
-            !VIEWER_VISIBLE_STATUSES.includes(newStatus)
-          ) {
-            return;
-          }
           await commitStatusChange(taskId, newStatus, false, false);
           return;
         }
@@ -4532,12 +4505,6 @@
         if (!draggedTask || draggedTask.status === targetStatus) return;
 
         if (!isOwner) {
-          if (
-            !VIEWER_VISIBLE_STATUSES.includes(draggedTask.status) ||
-            !VIEWER_VISIBLE_STATUSES.includes(targetStatus)
-          ) {
-            return;
-          }
           const movedTask = {
             ...draggedTask,
             status: targetStatus,
@@ -4730,16 +4697,7 @@
         }
       };
 
-      const availableColumns = useMemo(() => {
-        if (isOwner) return COLUMNS;
-        return COLUMNS.filter((c) => VIEWER_VISIBLE_STATUSES.includes(c.id));
-      }, [isOwner]);
-
-      useEffect(() => {
-        if (!isOwner && mobileStageTab !== "all" && !VIEWER_VISIBLE_STATUSES.includes(mobileStageTab)) {
-          setMobileStageTab("all");
-        }
-      }, [isOwner, mobileStageTab]);
+      const availableColumns = COLUMNS;
 
       const visibleColumns = useMemo(() => {
         if (mobileStageTab === "all") return availableColumns;
@@ -4907,52 +4865,46 @@
               {/* Month Selector (Hidden in Dashboard Mode to avoid duplicate selectors) */}
               {(!isOwner || viewMode === "board") && (
                 <div className="bg-[#f9e1d3]/60 border border-[#cc8867]/30 rounded-xl p-1.5 w-full xl:w-auto">
-                  {isOwner ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-                      <div className="flex items-center justify-between gap-1.5 sm:flex-1 xl:flex-none">
-                        <button
-                          onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                          className="px-2.5 py-1 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] font-bold shrink-0"
-                        >
-                          ◀
-                        </button>
-                        <span className="text-sm font-bold text-[#77585e] text-center flex-1 whitespace-nowrap">
-                          {formatThaiMonth(selectedMonth)}
-                        </span>
-                        <button
-                          onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                          className="px-2.5 py-1 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] font-bold shrink-0"
-                        >
-                          ▶
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5 sm:pl-1.5 sm:border-l sm:border-[#cc8867]/25 shrink-0">
-                        <input
-                          type="month"
-                          value={selectedMonth}
-                          onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-                          className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
-                        />
-                        <button
-                          type="button"
-                          disabled={selectedMonth === getCurrentMonthStr()}
-                          onClick={() => setSelectedMonth(getCurrentMonthStr())}
-                          title="ข้ามมาเดือนปัจจุบัน"
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition ${
-                            selectedMonth === getCurrentMonthStr()
-                              ? "bg-white/60 text-[#77585e]/45 cursor-default"
-                              : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
-                          }`}
-                        >
-                          ปัจจุบัน
-                        </button>
-                      </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                    <div className="flex items-center justify-between gap-1.5 sm:flex-1 xl:flex-none">
+                      <button
+                        onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                        className="px-2.5 py-1 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] font-bold shrink-0"
+                      >
+                        ◀
+                      </button>
+                      <span className="text-sm font-bold text-[#77585e] text-center flex-1 whitespace-nowrap">
+                        {formatThaiMonth(selectedMonth)}
+                      </span>
+                      <button
+                        onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                        className="px-2.5 py-1 rounded-lg hover:bg-[#f9e1d3] text-[#77585e] font-bold shrink-0"
+                      >
+                        ▶
+                      </button>
                     </div>
-                  ) : (
-                    <div className="text-sm font-bold text-[#77585e] px-3 py-1 text-center">
-                      เดือนปัจจุบัน: {formatThaiMonth(selectedMonth)}
+                    <div className="flex items-center justify-center gap-1.5 sm:pl-1.5 sm:border-l sm:border-[#cc8867]/25 shrink-0">
+                      <input
+                        type="month"
+                        value={selectedMonth}
+                        onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
+                        className="flex-1 sm:flex-none min-w-0 max-w-full bg-white text-xs sm:text-sm font-semibold text-[#77585e] rounded-lg px-2 py-1 border border-[#cc8867]/40 focus:outline-none focus:border-[#ca5151]"
+                      />
+                      <button
+                        type="button"
+                        disabled={selectedMonth === getCurrentMonthStr()}
+                        onClick={() => setSelectedMonth(getCurrentMonthStr())}
+                        title="ข้ามมาเดือนปัจจุบัน"
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 transition ${
+                          selectedMonth === getCurrentMonthStr()
+                            ? "bg-white/60 text-[#77585e]/45 cursor-default"
+                            : "bg-[#ca5151] hover:bg-[#b54242] text-white shadow-sm"
+                        }`}
+                      >
+                        ปัจจุบัน
+                      </button>
                     </div>
-                  )}
+                  </div>
                 </div>
               )}
 
@@ -5506,7 +5458,7 @@
                 })}
               </div>
               {mobileStageTab === "all" && (
-                <div className={`${isOwner ? "hidden lg:flex" : "hidden sm:flex lg:hidden"} items-center gap-1 shrink-0 pb-1`}>
+                <div className="hidden lg:flex items-center gap-1 shrink-0 pb-1">
                   <button
                     type="button"
                     onClick={() => boardScrollRef.current && boardScrollRef.current.scrollBy({ left: -320, behavior: "smooth" })}
@@ -5534,9 +5486,7 @@
               ref={boardScrollRef}
               className={
                 mobileStageTab === "all"
-                  ? isOwner
-                    ? "board-scroll-container flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
-                    : "board-scroll-container flex lg:grid lg:grid-cols-4 gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
+                  ? "board-scroll-container flex gap-3.5 overflow-x-auto pb-4 snap-x snap-mandatory lg:snap-none items-start"
                   : "grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start"
               }
             >
@@ -5596,9 +5546,7 @@
                     }}
                     className={`snap-start shrink-0 min-w-0 ${
                       mobileStageTab === "all"
-                        ? isOwner
-                          ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
-                          : "w-[85vw] sm:w-[300px] lg:w-auto"
+                        ? "w-[85vw] sm:w-[300px] xl:w-[290px] 2xl:w-[295px]"
                         : "w-full"
                     } rounded-2xl bg-white/85 backdrop-blur-sm border-t-4 ${col.accent} border-x border-b border-[#f9e1d3] shadow-sm flex flex-col h-[72vh] min-h-[460px] max-h-[820px] overflow-hidden transition ${
                       isOver ? "ring-2 ring-[#ca5151] bg-[#f9e1d3]/30" : ""
@@ -7095,7 +7043,7 @@
                       จัดการสิทธิ์ผู้ใช้
                     </h2>
                     <p className="text-xs text-[#77585e]/75 mt-0.5">
-                      เลือกเปลี่ยนบทบาทระหว่าง Viewer (ดูอย่างเดียว) และ Employee (ย้ายเลนผลิตและติ๊กขั้นตอนทำกรอบ)
+                      เลือกเปลี่ยนบทบาทระหว่าง Viewer (ดูอย่างเดียว) และ Employee (ย้ายเลนและติ๊กขั้นตอนทำกรอบ)
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">

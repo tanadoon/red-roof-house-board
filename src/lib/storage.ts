@@ -564,47 +564,44 @@ export async function fetchTasksByMonth(
   const client = getSupabaseClient();
   if (client) {
     if (role !== "owner") {
-      const { data, error } = await client
-        .from("viewer_tasks")
-        .select("*")
+      const isFutureMonth = month > getCurrentBangkokMonth();
+      const viewerQuery = client.from("viewer_tasks").select("*");
+      const { data, error } = await (isFutureMonth
+        ? viewerQuery.eq("month", month)
+        : viewerQuery.or(`month.eq.${month},and(month.lt.${month},status.neq.delivered)`))
         .order("position", { ascending: true })
         .order("created_at", { ascending: true });
 
       if (!error && data) {
-        const viewerAllowedStatuses = new Set<string>([
-          "cutting",
-          "framing",
-          "backdrop",
-          "ready_to_ship",
-        ]);
-        const sanitized = (data as Partial<Task>[])
-          .filter((row) => viewerAllowedStatuses.has(row.status || ""))
-          .map((row) => ({
-            id: row.id || "",
-            title: row.title || "",
-            customer_name: row.customer_name || "",
-            customer_phone: "",
-            customer_email: "",
-            shipping_address: "",
-            description: row.description || "",
-            status: row.status || "cutting",
-            work_size: row.work_size || "A4",
-            frame_type: row.frame_type || "",
-            image_type: row.image_type || "",
-            framing_steps: row.framing_steps || { ...DEFAULT_FRAMING_STEPS },
-            agreed_price: 0,
-            payment_status: "unpaid_deposit" as const,
-            deposit_amount: 0,
-            shipping_paid: false,
-            month: row.month || month,
-            original_month: row.original_month || row.month || month,
-            due_date: row.due_date || null,
-            delivery_date: row.delivery_date || null,
-            position: row.position ?? 0,
-            created_at: row.created_at || "",
-            updated_at: row.updated_at || "",
-          }));
-        return { tasks: sanitized, mode: "supabase" };
+        const sanitized = (data as Partial<Task>[]).map((row) => ({
+          id: row.id || "",
+          title: row.title || "",
+          customer_name: row.customer_name || "",
+          customer_phone: "",
+          customer_email: "",
+          shipping_address: "",
+          description: row.description || "",
+          status: row.status || "todo",
+          work_size: row.work_size || "A4",
+          frame_type: row.frame_type || "",
+          image_type: row.image_type || "",
+          framing_steps: row.framing_steps || { ...DEFAULT_FRAMING_STEPS },
+          agreed_price: 0,
+          payment_status: "unpaid_deposit" as const,
+          deposit_amount: 0,
+          shipping_paid: false,
+          month: row.month || month,
+          original_month: row.original_month || row.month || month,
+          due_date: row.due_date || null,
+          delivery_date: row.delivery_date || null,
+          position: row.position ?? 0,
+          created_at: row.created_at || "",
+          updated_at: row.updated_at || "",
+        }));
+        const deduped = Array.from(
+          new Map(sanitized.map((t) => [t.id, t])).values()
+        );
+        return { tasks: deduped, mode: "supabase" };
       }
       return {
         tasks: [],
