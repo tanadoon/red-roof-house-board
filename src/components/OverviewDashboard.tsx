@@ -92,6 +92,9 @@ function getEffectiveOrderDate(task: Task): string {
 }
 
 function getEffectiveBoardMonth(task: Task): string {
+  if (task.original_month && /^\d{4}-\d{2}$/.test(task.original_month)) {
+    return task.original_month;
+  }
   if (task.month && /^\d{4}-\d{2}$/.test(task.month)) {
     return task.month;
   }

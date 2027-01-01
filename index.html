@@ -844,10 +844,17 @@
     }
 
     function getEffectiveBoardMonth(task) {
+      if (task.original_month && /^\d{4}-\d{2}$/.test(task.original_month)) {
+        return task.original_month;
+      }
       if (task.month && /^\d{4}-\d{2}$/.test(task.month)) {
         return task.month;
       }
       return getEffectiveOrderDate(task).slice(0, 7);
+    }
+
+    function getTaskOriginMonth(task) {
+      return (task.original_month || "").trim() || task.month;
     }
 
     function getTopValue(values) {
@@ -2986,6 +2993,7 @@
       const [paymentFilter, setPaymentFilter] = useState("all");
       const [onlyNearDue, setOnlyNearDue] = useState(false);
       const [onlyOverdue, setOnlyOverdue] = useState(false);
+      const [hideCarriedOver, setHideCarriedOver] = useState(false);
 
       const [draggedTaskId, setDraggedTaskId] = useState(null);
       const [dragOverColumn, setDragOverColumn] = useState(null);
@@ -3720,6 +3728,9 @@
 
       const filteredTasks = useMemo(() => {
         return tasks.filter((task) => {
+          if (hideCarriedOver && getTaskOriginMonth(task) < selectedMonth) {
+            return false;
+          }
           if (searchQuery.trim()) {
             const q = searchQuery.toLowerCase();
             const matchTitle = (task.title || "").toLowerCase().includes(q);
@@ -3749,32 +3760,33 @@
           }
           return true;
         });
-      }, [tasks, allShippingHops, allStatusHistory, searchQuery, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue]);
+      }, [tasks, allShippingHops, allStatusHistory, searchQuery, sizeFilter, paymentFilter, onlyNearDue, onlyOverdue, hideCarriedOver, selectedMonth]);
 
       const stats = useMemo(() => {
-        const scopedTasks = tasks;
-        const total = scopedTasks.length;
-        const done = scopedTasks.filter((t) => t.status === "delivered").length;
-        const inProgress = scopedTasks.filter((t) => t.status !== "delivered").length;
-        const overdue = scopedTasks.filter(
+        const ownMonthTasks = tasks.filter((t) => getTaskOriginMonth(t) === selectedMonth);
+        const carriedOverCount = tasks.length - ownMonthTasks.length;
+        const total = ownMonthTasks.length;
+        const done = ownMonthTasks.filter((t) => t.status === "delivered").length;
+        const inProgress = ownMonthTasks.filter((t) => t.status !== "delivered").length;
+        const overdue = tasks.filter(
           (t) => t.status !== "delivered" && isTaskOverdue(t, allStatusHistory)
         ).length;
-        const nearDueTasks = scopedTasks.filter(
+        const nearDueTasks = tasks.filter(
           (t) => isNearDue(t) && !isTaskOverdue(t, allStatusHistory)
         );
         const nearDue = nearDueTasks.length;
         const percent = total === 0 ? 0 : Math.round((done / total) * 100);
 
-        const totalRevenue = tasks.reduce((sum, t) => sum + (Number(t.agreed_price) || 0), 0);
-        const totalRemainingWorkToCollect = tasks.reduce((sum, t) => sum + getRemainingBalance(t), 0);
+        const totalRevenue = ownMonthTasks.reduce((sum, t) => sum + (Number(t.agreed_price) || 0), 0);
+        const totalRemainingWorkToCollect = ownMonthTasks.reduce((sum, t) => sum + getRemainingBalance(t), 0);
         const totalCollected = Math.max(0, totalRevenue - totalRemainingWorkToCollect);
-        const totalRemainingShippingToCollect = tasks.reduce((sum, t) => {
+        const totalRemainingShippingToCollect = ownMonthTasks.reduce((sum, t) => {
           if (t.shipping_paid) return sum;
           return sum + getTaskCustomerShippingCost(t.id);
         }, 0);
         const totalRemainingToCollect =
           totalRemainingWorkToCollect + totalRemainingShippingToCollect;
-        const deliveredUnpaidCount = tasks.filter((t) => {
+        const deliveredUnpaidCount = ownMonthTasks.filter((t) => {
           if (t.status !== "delivered") return false;
           const workUnpaid = getRemainingBalance(t) > 0;
           const shipUnpaid = !t.shipping_paid && getTaskCustomerShippingCost(t.id) > 0;
@@ -3785,6 +3797,7 @@
           total,
           done,
           inProgress,
+          carriedOverCount,
           nearDue,
           nearDueTasks,
           overdue,
@@ -3796,7 +3809,7 @@
           totalRemainingToCollect,
           deliveredUnpaidCount,
         };
-      }, [tasks, isOwner, allShippingHops, allStatusHistory]);
+      }, [tasks, isOwner, allShippingHops, allStatusHistory, selectedMonth]);
 
       const pastDeliveredUnpaid = useMemo(() => {
         if (!isOwner) {
@@ -3824,8 +3837,9 @@
       }, [isOwner, pastDeliveredTasks, allShippingHops]);
 
       const quotaSummary = useMemo(() => {
+        const ownMonthTasks = tasks.filter((t) => getTaskOriginMonth(t) === selectedMonth);
         return DEFAULT_WORK_SIZES.map((size) => {
-          const used = tasks.filter((t) => (t.work_size || "A4") === size).length;
+          const used = ownMonthTasks.filter((t) => (t.work_size || "A4") === size).length;
           const limit = quotas[size] ?? 10;
           const remaining = Math.max(0, limit - used);
           const isFull = limit > 0 && used >= limit;
@@ -3833,7 +3847,7 @@
           const percent = limit === 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
           return { size, used, limit, remaining, isFull, isNearFull, percent };
         });
-      }, [tasks, quotas]);
+      }, [tasks, quotas, selectedMonth]);
 
       const modalRemainingPreview = useMemo(() => {
         const price = Number(formAgreedPrice) || 0;
@@ -4418,10 +4432,8 @@
           return;
         }
 
-        const updatedMonth =
-          newStatus === "delivered" && target.month < selectedMonth
-            ? selectedMonth
-            : target.month;
+        const isDeliveredCarryOver =
+          newStatus === "delivered" && target.month < selectedMonth;
 
         const extraPayment = {
           ...(alsoMarkPaid
@@ -4431,13 +4443,15 @@
         };
 
         movingTaskIdsRef.current.add(taskId);
-        const statusPatch = { status: newStatus, month: updatedMonth, ...extraPayment };
+        const statusPatch = { status: newStatus, ...extraPayment };
         setTasks((prev) =>
-          dedupeTasksById(
-            prev.map((t) =>
-              t.id === taskId ? { ...t, ...statusPatch } : t
-            )
-          )
+          isDeliveredCarryOver
+            ? prev.filter((t) => t.id !== taskId)
+            : dedupeTasksById(
+                prev.map((t) =>
+                  t.id === taskId ? { ...t, ...statusPatch } : t
+                )
+              )
         );
         syncAllTasksPatch(taskId, statusPatch);
         try {
@@ -4445,14 +4459,17 @@
           if (client) {
             const { error } = await client
               .from("tasks")
-              .update({ status: newStatus, month: updatedMonth, ...extraPayment })
+              .update(statusPatch)
               .eq("id", taskId);
             if (error) throw new Error(error.message);
           }
           const all = loadLocalTasks().map((t) =>
-            t.id === taskId ? { ...t, status: newStatus, month: updatedMonth, ...extraPayment } : t
+            t.id === taskId ? { ...t, ...statusPatch } : t
           );
           saveLocalTasks(all);
+          if (isDeliveredCarryOver) {
+            loadPastDeliveredTasks(selectedMonth, authRole).catch(() => {});
+          }
           if (target.status !== newStatus) {
             const afterWorkPaid = alsoMarkPaid || getRemainingBalance(target) === 0;
             const custShip = getTaskCustomerShippingCost(taskId);
@@ -4536,25 +4553,24 @@
           }
         }
 
-        const updatedMonth =
-          targetStatus === "delivered" && draggedTask.month < selectedMonth
-            ? selectedMonth
-            : draggedTask.month;
+        const isDeliveredCarryOver =
+          targetStatus === "delivered" && draggedTask.month < selectedMonth;
 
         const movedTask = {
           ...draggedTask,
           status: targetStatus,
-          month: updatedMonth,
         };
 
         movingTaskIdsRef.current.add(taskId);
         setTasks((prev) =>
-          dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
+          isDeliveredCarryOver
+            ? prev.filter((t) => t.id !== taskId)
+            : dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
         );
         syncAllTasksUpsert(movedTask);
 
         const allLocal = loadLocalTasks().map((t) =>
-          t.id === taskId ? { ...t, status: targetStatus, month: updatedMonth } : t
+          t.id === taskId ? { ...t, status: targetStatus } : t
         );
         saveLocalTasks(allLocal);
 
@@ -4563,9 +4579,12 @@
           if (client) {
             const { error } = await client
               .from("tasks")
-              .update({ status: targetStatus, month: updatedMonth })
+              .update({ status: targetStatus })
               .eq("id", taskId);
             if (error) throw new Error(error.message);
+          }
+          if (isDeliveredCarryOver) {
+            loadPastDeliveredTasks(selectedMonth, authRole).catch(() => {});
           }
 
           const afterWorkPaid = getRemainingBalance(draggedTask) === 0;
@@ -5205,6 +5224,11 @@
                 </div>
                 <p className="text-[11px] text-[#77585e]/80 mt-2">
                   ส่งแล้ว {stats.done} / {stats.total} งาน (กำลังทำ {stats.inProgress})
+                  {stats.carriedOverCount > 0 && (
+                    <span className="block text-[10px] font-semibold text-[#5b3b8c] mt-0.5">
+                      + ยกยอดจากเดือนก่อน {stats.carriedOverCount} งาน
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -5389,7 +5413,23 @@
                   </select>
                 )}
 
-                {(searchQuery || sizeFilter !== "all" || paymentFilter !== "all" || onlyNearDue || onlyOverdue) && (
+                {(stats.carriedOverCount > 0 || hideCarriedOver) && (
+                  <button
+                    type="button"
+                    onClick={() => setHideCarriedOver((v) => !v)}
+                    className={`w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                      hideCarriedOver
+                        ? "bg-[#77585e] text-white border-[#5f454a] shadow-sm"
+                        : "bg-[#f3e8ff] text-[#5b3b8c] border-[#d8b4fe] hover:bg-[#e9d5ff]"
+                    }`}
+                  >
+                    {hideCarriedOver
+                      ? `แสดงงานยกยอด (${stats.carriedOverCount})`
+                      : `ซ่อนงานยกยอด (${stats.carriedOverCount})`}
+                  </button>
+                )}
+
+                {(searchQuery || sizeFilter !== "all" || paymentFilter !== "all" || onlyNearDue || onlyOverdue || hideCarriedOver) && (
                   <button
                     onClick={() => {
                       setSearchQuery("");
@@ -5397,6 +5437,7 @@
                       setPaymentFilter("all");
                       setOnlyNearDue(false);
                       setOnlyOverdue(false);
+                      setHideCarriedOver(false);
                     }}
                     className="text-xs text-[#ca5151] hover:text-[#77585e] underline px-2 font-semibold self-start sm:self-center"
                   >

@@ -453,6 +453,10 @@ function formatTHB(amount: number): string {
   return Number(amount || 0).toLocaleString("th-TH");
 }
 
+function getTaskOriginMonth(task: Task): string {
+  return (task.original_month || "").trim() || task.month;
+}
+
 function getDurationMs(
   startIso?: string | null,
   endIso: string | null = null,
@@ -574,6 +578,7 @@ export default function KanbanBoard() {
   >("all");
   const [onlyNearDue, setOnlyNearDue] = useState<boolean>(false);
   const [onlyOverdue, setOnlyOverdue] = useState<boolean>(false);
+  const [hideCarriedOver, setHideCarriedOver] = useState<boolean>(false);
 
   // Drag state
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
@@ -937,6 +942,9 @@ export default function KanbanBoard() {
   // Filtered tasks
   const filteredTasks = useMemo(() => {
     return tasks.filter((task) => {
+      if (hideCarriedOver && getTaskOriginMonth(task) < selectedMonth) {
+        return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = task.title.toLowerCase().includes(q);
@@ -1000,18 +1008,25 @@ export default function KanbanBoard() {
     paymentFilter,
     onlyNearDue,
     onlyOverdue,
+    hideCarriedOver,
+    selectedMonth,
   ]);
 
   // Monthly statistics & financial summary
   const stats = useMemo(() => {
-    const scopedTasks = tasks;
-    const total = scopedTasks.length;
-    const done = scopedTasks.filter((t) => t.status === "delivered").length;
-    const inProgress = scopedTasks.filter((t) => t.status !== "delivered").length;
-    const overdue = scopedTasks.filter(
+    const ownMonthTasks = tasks.filter(
+      (t) => getTaskOriginMonth(t) === selectedMonth
+    );
+    const carriedOverCount = tasks.length - ownMonthTasks.length;
+    const total = ownMonthTasks.length;
+    const done = ownMonthTasks.filter((t) => t.status === "delivered").length;
+    const inProgress = ownMonthTasks.filter(
+      (t) => t.status !== "delivered"
+    ).length;
+    const overdue = tasks.filter(
       (t) => t.status !== "delivered" && isTaskOverdue(t, allStatusHistory)
     ).length;
-    const nearDueTasks = scopedTasks.filter(
+    const nearDueTasks = tasks.filter(
       (t) => isNearDue(t) && !isTaskOverdue(t, allStatusHistory)
     );
     const nearDue = nearDueTasks.length;
@@ -1020,11 +1035,11 @@ export default function KanbanBoard() {
     const getTaskCustShip = (taskId: string) =>
       sumCustomerShippingCost(allShippingHops, taskId);
 
-    const totalRevenue = tasks.reduce(
+    const totalRevenue = ownMonthTasks.reduce(
       (sum, t) => sum + (Number(t.agreed_price) || 0),
       0
     );
-    const totalRemainingWorkToCollect = tasks.reduce(
+    const totalRemainingWorkToCollect = ownMonthTasks.reduce(
       (sum, t) => sum + getRemainingBalance(t),
       0
     );
@@ -1032,13 +1047,13 @@ export default function KanbanBoard() {
       0,
       totalRevenue - totalRemainingWorkToCollect
     );
-    const totalRemainingShippingToCollect = tasks.reduce((sum, t) => {
+    const totalRemainingShippingToCollect = ownMonthTasks.reduce((sum, t) => {
       if (t.shipping_paid) return sum;
       return sum + getTaskCustShip(t.id);
     }, 0);
     const totalRemainingToCollect =
       totalRemainingWorkToCollect + totalRemainingShippingToCollect;
-    const deliveredUnpaidCount = tasks.filter((t) => {
+    const deliveredUnpaidCount = ownMonthTasks.filter((t) => {
       if (t.status !== "delivered") return false;
       const workUnpaid = getRemainingBalance(t) > 0;
       const shipUnpaid = !t.shipping_paid && getTaskCustShip(t.id) > 0;
@@ -1049,6 +1064,7 @@ export default function KanbanBoard() {
       total,
       done,
       inProgress,
+      carriedOverCount,
       nearDue,
       nearDueTasks,
       overdue,
@@ -1060,7 +1076,7 @@ export default function KanbanBoard() {
       totalRemainingToCollect,
       deliveredUnpaidCount,
     };
-  }, [tasks, isOwner, allShippingHops, allStatusHistory]);
+  }, [tasks, isOwner, allShippingHops, allStatusHistory, selectedMonth]);
 
   const pastDeliveredUnpaid = useMemo(() => {
     if (!isOwner) {
@@ -1104,10 +1120,15 @@ export default function KanbanBoard() {
     };
   }, [isOwner, pastDeliveredTasks, allShippingHops]);
 
-  // Size Quota summary for the selected month
+  // Size Quota summary for the selected month (counts only tasks opened in this month)
   const quotaSummary = useMemo(() => {
+    const ownMonthTasks = tasks.filter(
+      (t) => getTaskOriginMonth(t) === selectedMonth
+    );
     return DEFAULT_WORK_SIZES.map((size) => {
-      const used = tasks.filter((t) => (t.work_size || "A4") === size).length;
+      const used = ownMonthTasks.filter(
+        (t) => (t.work_size || "A4") === size
+      ).length;
       const limit = quotas[size] ?? 10;
       const remaining = Math.max(0, limit - used);
       const isFull = limit > 0 && used >= limit;
@@ -1116,7 +1137,7 @@ export default function KanbanBoard() {
         limit === 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
       return { size, used, limit, remaining, isFull, isNearFull, percent };
     });
-  }, [tasks, quotas]);
+  }, [tasks, quotas, selectedMonth]);
 
   const monthlyShippingStats = useMemo(() => {
     const monthHops = allShippingHops.filter((h) =>
@@ -1706,10 +1727,8 @@ export default function KanbanBoard() {
       return;
     }
 
-    const updatedMonth =
-      newStatus === "delivered" && target.month < selectedMonth
-        ? selectedMonth
-        : target.month;
+    const isDeliveredCarryOver =
+      newStatus === "delivered" && target.month < selectedMonth;
 
     const extraPayment: Partial<Task> = {
       ...(alsoMarkPaid
@@ -1724,22 +1743,24 @@ export default function KanbanBoard() {
     movingTaskIdsRef.current.add(taskId);
     const statusPatch: Partial<Task> = {
       status: newStatus,
-      month: updatedMonth,
       ...extraPayment,
     };
     setTasks((prev) =>
-      dedupeTasksById(
-        prev.map((t) => (t.id === taskId ? { ...t, ...statusPatch } : t))
-      )
+      isDeliveredCarryOver
+        ? prev.filter((t) => t.id !== taskId)
+        : dedupeTasksById(
+            prev.map((t) => (t.id === taskId ? { ...t, ...statusPatch } : t))
+          )
     );
     syncAllTasksPatch(taskId, statusPatch);
 
     try {
-      await updateTask(taskId, {
-        status: newStatus,
-        month: updatedMonth,
-        ...extraPayment,
-      });
+      await updateTask(taskId, statusPatch);
+      if (isDeliveredCarryOver) {
+        fetchPastDeliveredTasks(selectedMonth, authRole)
+          .then(setPastDeliveredTasks)
+          .catch(() => {});
+      }
       if (target.status !== newStatus) {
         const afterWorkPaid =
           alsoMarkPaid || getRemainingBalance(target) === 0;
@@ -1959,28 +1980,31 @@ export default function KanbanBoard() {
       }
     }
 
-    const updatedMonth =
-      targetStatus === "delivered" && draggedTask.month < selectedMonth
-        ? selectedMonth
-        : draggedTask.month;
+    const isDeliveredCarryOver =
+      targetStatus === "delivered" && draggedTask.month < selectedMonth;
 
     const movedTask: Task = {
       ...draggedTask,
       status: targetStatus,
-      month: updatedMonth,
     };
 
     movingTaskIdsRef.current.add(taskId);
     setTasks((prev) =>
-      dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
+      isDeliveredCarryOver
+        ? prev.filter((t) => t.id !== taskId)
+        : dedupeTasksById(prev.map((t) => (t.id === taskId ? movedTask : t)))
     );
     syncAllTasksUpsert(movedTask);
 
     try {
       await updateTask(taskId, {
         status: targetStatus,
-        month: updatedMonth,
       });
+      if (isDeliveredCarryOver) {
+        fetchPastDeliveredTasks(selectedMonth, authRole)
+          .then(setPastDeliveredTasks)
+          .catch(() => {});
+      }
 
       const afterWorkPaid = getRemainingBalance(draggedTask) === 0;
       const custShip = getTaskCustomerShippingCost(taskId);
@@ -2624,6 +2648,11 @@ export default function KanbanBoard() {
             </div>
             <p className="text-[11px] text-[#77585e]/80 mt-2">
               ส่งแล้ว {stats.done} / {stats.total} งาน (กำลังทำ {stats.inProgress})
+              {stats.carriedOverCount > 0 && (
+                <span className="block text-[10px] font-semibold text-[#5b3b8c] mt-0.5">
+                  + ยกยอดจากเดือนก่อน {stats.carriedOverCount} งาน
+                </span>
+              )}
             </p>
           </div>
 
@@ -2906,11 +2935,28 @@ export default function KanbanBoard() {
               </div>
             )}
 
+            {(stats.carriedOverCount > 0 || hideCarriedOver) && (
+              <button
+                type="button"
+                onClick={() => setHideCarriedOver((v) => !v)}
+                className={`w-full sm:w-auto px-3 py-1.5 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
+                  hideCarriedOver
+                    ? "bg-[#77585e] text-white border-[#5f454a] shadow-sm"
+                    : "bg-[#f3e8ff] text-[#5b3b8c] border-[#d8b4fe] hover:bg-[#e9d5ff]"
+                }`}
+              >
+                {hideCarriedOver
+                  ? `แสดงงานยกยอด (${stats.carriedOverCount})`
+                  : `ซ่อนงานยกยอด (${stats.carriedOverCount})`}
+              </button>
+            )}
+
             {(searchQuery ||
               sizeFilter !== "all" ||
               paymentFilter !== "all" ||
               onlyNearDue ||
-              onlyOverdue) && (
+              onlyOverdue ||
+              hideCarriedOver) && (
               <button
                 onClick={() => {
                   setSearchQuery("");
@@ -2918,6 +2964,7 @@ export default function KanbanBoard() {
                   setPaymentFilter("all");
                   setOnlyNearDue(false);
                   setOnlyOverdue(false);
+                  setHideCarriedOver(false);
                 }}
                 className="text-xs text-[#ca5151] hover:text-[#77585e] underline px-2 font-semibold self-start sm:self-center"
               >
